@@ -1,0 +1,8 @@
+# ep07/retry-bloqueante, 2026-12-28T04:47-03:00, apache/kafka:4.4.0
+t+1s: offset do grupo 2, fim do log 4, lag 2
+t+2s: offset do grupo 2, fim do log 5, lag 3
+t+3s: offset do grupo 2, fim do log 6, lag 4
+t+4s: offset do grupo 2, fim do log 7, lag 5
+t+5s: offset do grupo 2, fim do log 8, lag 6
+o offset parou em 2, na mensagem -5, e os 5 pedidos bons esperam atrás dela
+25 s depois, com as 30 tentativas esgotadas, o -5 foi pulado e os 5 pedidos bons passaram

@@ -1,0 +1,8 @@
+# ep08/wal-marca-dagua, 2026-12-28T04:46:17-03:00, apache/kafka:4.4.0
+linhas na tabela outbox: 0
+offset 0, p-1, lsn 0/19E2820: aplicado
+offset 1, p-2, lsn 0/19E2910: aplicado
+offset 2, p-3, lsn 0/19E2A00: aplicado
+offset 3, p-1, lsn 0/19E2820: abaixo da marca, descartado
+offset 4, p-2, lsn 0/19E2910: abaixo da marca, descartado
+offset 5, p-3, lsn 0/19E2A00: abaixo da marca, descartado

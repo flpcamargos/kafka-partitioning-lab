@@ -1,0 +1,42 @@
+# ep09/keda, 2026-12-28 04:26:58 -0300, apache/kafka:4.4.0
+
+## Sobe o k3s e instala o KEDA 2.21.0
+   k3s com KEDA 2.21.0 já no ar
+
+## Um grupo com 40 mensagens de lag em cada partição, e o offset parado
+
+$ bin/kafka-topics.sh --create --topic pedidos-travados --partitions 3 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic pedidos-travados.
+
+$ seq 1 150 | bin/kafka-console-producer.sh --topic pedidos-travados --bootstrap-server localhost:9092 --command-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --reset-offsets --group travado --topic pedidos-travados --to-offset 10 --execute
+
+GROUP           TOPIC            PARTITION  NEW-OFFSET
+travado         pedidos-travados 0          10
+travado         pedidos-travados 1          10
+travado         pedidos-travados 2          10
+   OK      lag do grupo travado: 120
+
+## Fala 14: dois ScaledObjects iguais, só muda o excludePersistentLag
+
+$ kubectl apply -f scripts/series/keda/persistente.yaml
+deployment.apps/conta-tudo created
+deployment.apps/ignora-persistente created
+scaledobject.keda.sh/conta-tudo created
+scaledobject.keda.sh/ignora-persistente created
+   conta-tudo 3  ignora-persistente 1
+   conta-tudo 3  ignora-persistente 1
+   conta-tudo 3  ignora-persistente 1
+   conta-tudo 3  ignora-persistente 1
+   conta-tudo 3  ignora-persistente 1
+   conta-tudo 3  ignora-persistente 1
+
+$ kubectl get hpa
+NAME                          REFERENCE                       TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+keda-hpa-conta-tudo           Deployment/conta-tudo           10/10 (avg)   1         100       3          64s
+keda-hpa-ignora-persistente   Deployment/ignora-persistente   0/10 (avg)    1         100       1          64s
+   OK      excludePersistentLag=false (padrão): uma réplica por partição travada: 3
+   OK      excludePersistentLag=true: a lag travada não escala, mas mantém 1 réplica ativa: 1
+
+RESULTADO: todas as conferências passaram

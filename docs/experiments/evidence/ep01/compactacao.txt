@@ -1,0 +1,4 @@
+# ep01/compactacao, 2026-12-28T04:46:02-03:00, apache/kafka:4.4.0
+antes: [A=100, B=10, A=200, B=20, A=300, B=30, A=400, B=40, A=500, B=50]
+depois da compactação: offset 8 A=500, offset 9 B=50
+as escritas na conta-C só servem para fechar o segmento: o segmento ativo não é compactado

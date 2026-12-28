@@ -1,0 +1,7 @@
+# ep07/retry-topic, 2026-12-28T04:46:46-03:00, apache/kafka:4.4.0
+tópicos que o Spring criou: [pedidos, pedidos-dlt, pedidos-retry-1000, pedidos-retry-2000, pedidos-retry-4000]
+o tópico principal ficou sem lag 260 ms depois do envio: o 80 não esperou o -5
+pedidos-retry-1000 recebeu -5; falhou de novo e seguiu para pedidos-retry-2000 511 ms depois do horário marcado
+pedidos-retry-2000 recebeu -5; falhou de novo e seguiu para pedidos-retry-4000 506 ms depois do horário marcado
+pedidos-retry-4000 recebeu -5; falhou de novo e seguiu para pedidos-dlt 506 ms depois do horário marcado
+pedido corrigido (5) reenviado e processado

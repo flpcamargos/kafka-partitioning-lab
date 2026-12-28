@@ -1,0 +1,65 @@
+# ep06/duplicatas, 2026-12-28 04:14:31 -0300, apache/kafka:4.4.0
+
+## Os dois arquivos só diferem na idempotência (e no acks que ela exige)
+
+$ printf 'enable.idempotence=false\nacks=1\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/sem-idempotencia.properties
+enable.idempotence=false
+acks=1
+retries=2147483647
+request.timeout.ms=1000
+
+$ printf 'enable.idempotence=true\nacks=all\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/com-idempotencia.properties
+enable.idempotence=true
+acks=all
+retries=2147483647
+request.timeout.ms=1000
+
+## Rodada 1: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
+   fala 13: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-1-041431-1 --max-messages 50000 --throughput 5000 --acks 1 --command-config sem-idempotencia.properties
+   fala 14: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-2-041431-1 --max-messages 50000 --throughput 5000 --command-config com-idempotencia.properties
+{"timestamp":1798442090358,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4995.504046358277}
+{"timestamp":1798442090390,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4994.506043352312}
+   OK      o líder não mudou: 3
+   acks=1 sem idempotência: 50060 60 0 4    com idempotência: 50000 0 0 0   (total repetidas faltando recuos)
+
+## Rodada 2: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
+{"timestamp":1798442130643,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4996.003197442046}
+{"timestamp":1798442130675,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4994.506043352312}
+   OK      o líder não mudou: 3
+   acks=1 sem idempotência: 50065 65 0 4    com idempotência: 50000 0 0 0   (total repetidas faltando recuos)
+
+## Rodada 3: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
+{"timestamp":1798442170902,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4993.508439029262}
+{"timestamp":1798442170925,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4993.508439029262}
+   OK      o líder não mudou: 3
+   acks=1 sem idempotência: 50060 60 0 4    com idempotência: 50000 0 0 0   (total repetidas faltando recuos)
+
+## Rodada 4: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
+{"timestamp":1798442219033,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4997.001798920648}
+{"timestamp":1798442219036,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4996.003197442046}
+   OK      o líder não mudou: 3
+   acks=1 sem idempotência: 50065 65 0 4    com idempotência: 50000 0 0 0   (total repetidas faltando recuos)
+
+## Rodada 5: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
+{"timestamp":1798442260101,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4995.004995004994}
+{"timestamp":1798442260105,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4995.004995004994}
+   OK      o líder não mudou: 3
+   acks=1 sem idempotência: 50065 65 0 4    com idempotência: 50000 0 0 0   (total repetidas faltando recuos)
+
+## Resumo
+rodada  produtor          total  repetidas  faltando  recuos
+1       sem-idempotencia  50060  60         0         4
+1       com-idempotencia  50000  0          0         0
+2       sem-idempotencia  50065  65         0         4
+2       com-idempotencia  50000  0          0         0
+3       sem-idempotencia  50060  60         0         4
+3       com-idempotencia  50000  0          0         0
+4       sem-idempotencia  50065  65         0         4
+4       com-idempotencia  50000  0          0         0
+5       sem-idempotencia  50065  65         0         4
+5       com-idempotencia  50000  0          0         0
+   recuos: vezes em que o log traz um número menor que o anterior, ou seja, a ordem de envio quebrou
+   OK      repetidas com idempotência em 5 rodadas: 0
+   OK      o produtor sem idempotência repetiu alguma: sim
+
+RESULTADO: todas as conferências passaram

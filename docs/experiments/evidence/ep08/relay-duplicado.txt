@@ -1,0 +1,6 @@
+# ep08/relay-duplicado, 2026-12-28T04:46:17-03:00, apache/kafka:4.4.0
+offset 0, chave p-1, valor 100, header id 057fbfd5-8664-4c8b-9023-4c556b21f67d
+offset 1, chave p-1, valor 100, header id 057fbfd5-8664-4c8b-9023-4c556b21f67d
+offset 0: aplicado
+offset 1: id repetido, descartado
+saldo com dedupe pelo id: 100; sem dedupe seria 200

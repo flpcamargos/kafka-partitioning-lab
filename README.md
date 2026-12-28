@@ -152,6 +152,10 @@ O round-robin ganhou aqui porque os eventos são independentes: qualquer thread 
 
 Em resumo: round-robin para eventos independentes, em que só a latência importa; chave com o id da entidade quando a ordem por entidade é requisito.
 
+## Experimentos da série Kafka
+
+O projeto também tem os experimentos que validam os 9 episódios da série sobre Kafka, com cluster de 3 brokers em Kafka 4.4, retry topics, Outbox com CDC, KEDA e leitura de lag. Eles ficam no módulo `series-lab` e em `scripts/series/`, separados deste benchmark. Comece por [`docs/experiments/README.md`](docs/experiments/README.md).
+
 ## Stack
 
 - Java 25, Spring Boot 4.1, Spring Kafka 4.1

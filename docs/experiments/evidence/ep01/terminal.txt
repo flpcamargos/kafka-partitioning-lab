@@ -1,0 +1,53 @@
+# ep01/terminal, 2026-12-28 03:55:30 -0300, apache/kafka:4.4.0
+
+## Falas 16: cria o tópico e grava 5 eventos de Pix recebido
+
+$ bin/kafka-topics.sh --create --topic pix-recebido --partitions 1 --replication-factor 1  --bootstrap-server localhost:9092
+Created topic pix-recebido.
+
+$ seq 1 5 | sed 's/^/pix recebido no. /' | bin/kafka-console-producer.sh --topic pix-recebido --bootstrap-server localhost:9092
+
+## Fala 17: o primeiro consumidor lê
+   bin/kafka-console-consumer.sh --topic pix-recebido --from-beginning --bootstrap-server localhost:9092
+pix recebido no. 1
+pix recebido no. 2
+pix recebido no. 3
+pix recebido no. 4
+pix recebido no. 5
+
+## Fala 17: o segundo consumidor, aberto depois, lê os mesmos eventos
+pix recebido no. 1
+pix recebido no. 2
+pix recebido no. 3
+pix recebido no. 4
+pix recebido no. 5
+   OK      eventos lidos pelo primeiro: 5
+   OK      o segundo leu exatamente o mesmo: pix recebido no. 1
+pix recebido no. 2
+pix recebido no. 3
+pix recebido no. 4
+pix recebido no. 5
+
+## Falas 14 e 15: as leituras não mexeram no log
+
+$ bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic pix-recebido --time earliest
+pix-recebido:0:0
+
+$ bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic pix-recebido --time latest
+pix-recebido:0:5
+   OK      primeiro offset disponível: pix-recebido:0:0
+   OK      fim do log: pix-recebido:0:5
+
+## Fala 15: um consumidor volta a um offset antigo (3) e processa de novo
+
+$ bin/kafka-console-consumer.sh --topic pix-recebido --partition 0 --offset 3 --timeout-ms 5000 --bootstrap-server localhost:9092 2>/dev/null
+pix recebido no. 4
+pix recebido no. 5
+
+## Falas 14 e 21: padrões de retenção no broker 4.4
+log.cleanup.policy=delete
+log.retention.hours=168
+   OK      log.retention.hours: log.retention.hours=168
+   OK      log.cleanup.policy: log.cleanup.policy=delete
+
+RESULTADO: todas as conferências passaram

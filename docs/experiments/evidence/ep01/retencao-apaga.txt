@@ -1,0 +1,4 @@
+# ep01/retencao-apaga, 2026-12-28T04:46:06-03:00, apache/kafka:4.4.0
+lido duas vezes: os 3 eventos continuam no log (retention.ms=6000)
+6,6 s depois da escrita: primeiro offset disponível = 3, fim do log = 3
+uma leitura desde o começo agora traz 0 eventos, e os offsets não recomeçam do zero

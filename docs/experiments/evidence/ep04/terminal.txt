@@ -1,0 +1,76 @@
+# ep04/terminal, 2026-12-28 03:55:30 -0300, apache/kafka:4.4.0
+
+## Prepara: 6 partições e 3.000 eventos espalhados com o RoundRobinPartitioner
+
+$ bin/kafka-topics.sh --create --topic pagamentos-ep4 --partitions 6 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic pagamentos-ep4.
+
+$ seq 1 3000 | bin/kafka-console-producer.sh --topic pagamentos-ep4 --bootstrap-server localhost:9092 --command-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner
+
+## Fala 15: 1 instância(s) no mesmo grupo
+
+$ docker compose -f compose.cluster.yaml --profile demo up -d --scale consumidor=1 consumidor
+   1 container(s) novo(s)
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato-ep4 --members | awk 'NF {printf "%-14s %-18s %s\n", $1, $(NF-1), $NF}'
+GROUP          CLIENT-ID          #PARTITIONS
+extrato-ep4    66bfe44a4536       6
+   vazão medida: 2.0 mensagens/s em 15 s; instâncias sem partição: 0
+   OK      instâncias paradas com 1 no grupo: 0
+
+## Fala 15: 3 instância(s) no mesmo grupo
+
+$ docker compose -f compose.cluster.yaml --profile demo up -d --scale consumidor=3 consumidor
+   2 container(s) novo(s)
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato-ep4 --members | awk 'NF {printf "%-14s %-18s %s\n", $1, $(NF-1), $NF}'
+GROUP          CLIENT-ID          #PARTITIONS
+extrato-ep4    1e8abc57ee9b       2
+extrato-ep4    66bfe44a4536       2
+extrato-ep4    fe1ab958b27d       2
+   vazão medida: 6.0 mensagens/s em 15 s; instâncias sem partição: 0
+   OK      instâncias paradas com 3 no grupo: 0
+
+## Fala 15: 6 instância(s) no mesmo grupo
+
+$ docker compose -f compose.cluster.yaml --profile demo up -d --scale consumidor=6 consumidor
+   3 container(s) novo(s)
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato-ep4 --members | awk 'NF {printf "%-14s %-18s %s\n", $1, $(NF-1), $NF}'
+GROUP          CLIENT-ID          #PARTITIONS
+extrato-ep4    1e8abc57ee9b       1
+extrato-ep4    92621e1853a4       1
+extrato-ep4    e8f9894ca38a       1
+extrato-ep4    66bfe44a4536       1
+extrato-ep4    fe1ab958b27d       1
+extrato-ep4    5d3675c2383d       1
+   vazão medida: 11.8 mensagens/s em 14 s; instâncias sem partição: 0
+   OK      instâncias paradas com 6 no grupo: 0
+
+## Fala 15: 8 instância(s) no mesmo grupo
+
+$ docker compose -f compose.cluster.yaml --profile demo up -d --scale consumidor=8 consumidor
+   2 container(s) novo(s)
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato-ep4 --members | awk 'NF {printf "%-14s %-18s %s\n", $1, $(NF-1), $NF}'
+GROUP          CLIENT-ID          #PARTITIONS
+extrato-ep4    1e8abc57ee9b       1
+extrato-ep4    42576ac4cef4       1
+extrato-ep4    92621e1853a4       1
+extrato-ep4    e8f9894ca38a       0
+extrato-ep4    66bfe44a4536       1
+extrato-ep4    fe1ab958b27d       0
+extrato-ep4    3a3fa06d5f2d       1
+extrato-ep4    5d3675c2383d       1
+   vazão medida: 11.7 mensagens/s em 15 s; instâncias sem partição: 2
+   OK      instâncias paradas com 8 no grupo: 2
+
+## Resumo (teto teórico: 2 mensagens/s por instância com partição)
+instancias  mensagens/s  paradas
+1           2.0          0
+3           6.0          0
+6           11.8         0
+8           11.7         2
+   OK      de 6 para 8 instâncias a vazão não cresce (diferença até 10%): sim
+
+RESULTADO: todas as conferências passaram
