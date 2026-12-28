@@ -1,0 +1,4 @@
+# ep09/mesma-lag-tempos-diferentes, 2026-12-28T10:30:01-03:00, apache/kafka:4.4.0
+rodada 1, lag 50: 1011 ms para zerar a 20 ms por mensagem, 10013 ms a 200 ms
+rodada 2, lag 50: 1013 ms para zerar a 20 ms por mensagem, 10014 ms a 200 ms
+rodada 3, lag 50: 1032 ms para zerar a 20 ms por mensagem, 10018 ms a 200 ms

@@ -1,0 +1,81 @@
+# ep07/terminal, 2026-12-28 11:32:28 -0300, apache/kafka:4.4.0
+
+## Prepara: tópico pedidos com 1 partição, para a fila ficar visível
+
+$ bin/kafka-topics.sh --create --topic pedidos --partitions 1 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic pedidos.
+
+## Fala 9: retry bloqueante, a cada 1 s
+
+$ PERFIL=bloqueante docker compose -f compose.cluster.yaml --profile demo up -d pedidos-app
+
+$ printf '%s\n' 100 250 -5 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group pedidos-bloqueante
+
+GROUP              TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID
+pedidos-bloqueante pedidos         0          2               3               1               consumer-pedidos-bloqueante-1-f9bbf5cf-41a5-4511-9e86-cafd3f6da3a8 /172.19.0.8     consumer-pedidos-bloqueante-1
+
+$ printf '%s\n' 80 90 120 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group pedidos-bloqueante
+
+GROUP              TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID
+pedidos-bloqueante pedidos         0          2               6               4               consumer-pedidos-bloqueante-1-f9bbf5cf-41a5-4511-9e86-cafd3f6da3a8 /172.19.0.8     consumer-pedidos-bloqueante-1
+   OK      lag com 3 pedidos bons atrás do -5: 4
+
+$ printf '%s\n' 60 70 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group pedidos-bloqueante
+
+GROUP              TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID
+pedidos-bloqueante pedidos         0          2               8               6               consumer-pedidos-bloqueante-1-f9bbf5cf-41a5-4511-9e86-cafd3f6da3a8 /172.19.0.8     consumer-pedidos-bloqueante-1
+   OK      lag subiu com mais 2: 6
+
+$ docker compose -f compose.cluster.yaml logs pedidos-app
+14:32:36.730 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 100
+14:32:36.731 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 250
+
+## Fala 10: @RetryableTopic
+
+$ PERFIL=retry-topic docker compose -f compose.cluster.yaml --profile demo up -d pedidos-app
+
+$ bin/kafka-topics.sh --bootstrap-server localhost:9092 --list | grep pedidos
+pedidos
+pedidos-dlt
+pedidos-retry-1000
+pedidos-retry-2000
+pedidos-retry-4000
+
+$ printf '%s\n' 100 250 -5 80 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+   tópico principal sem lag; o -5 já saiu do caminho
+
+$ bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic pedidos-dlt --from-beginning --max-messages 1
+The consumer rebalance protocol (KIP-848) is production-ready! Set group.protocol=consumer to try it out. See https://kafka.apache.org/documentation/#consumer_rebalance_protocol
+-5
+Processed a total of 1 messages
+   OK      mensagens em pedidos-retry-1000: 1
+   OK      mensagens em pedidos-retry-2000: 1
+   OK      mensagens em pedidos-retry-4000: 1
+   OK      mensagens em pedidos-dlt: 1
+
+$ printf '%s\n' 5 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+
+$ docker compose -f compose.cluster.yaml logs pedidos-app
+14:33:14.452 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 100
+14:33:14.453 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 250
+14:33:15.006 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 80
+14:33:21.511 ERROR [org.springframework.kafka.KafkaListenerEndpointContainer#0-retry-4000-0-C-1] Record: topic = pedidos-retry-4000, partition = 0, offset = 0, main topic = pedidos threw an error at topic pedidos-retry-4000 and won't be retried. Sending to DLT with name pedidos-dlt.
+14:33:22.035 WARN  [org.springframework.kafka.KafkaListenerEndpointContainer#0-dlt-0-C-1] foi para a DLT: -5
+14:33:39.129 INFO  [org.springframework.kafka.KafkaListenerEndpointContainer#0-0-C-1] pedido processado: 5
+
+## Fala 14: erro permanente com exclude vai direto para a DLT
+
+$ PERFIL=permanente docker compose -f compose.cluster.yaml --profile demo up -d pedidos-app
+
+$ printf '%s\n' -7 | bin/kafka-console-producer.sh --topic pedidos --bootstrap-server localhost:9092
+   OK      pedidos-retry-1000 não recebeu o -7: 1
+   OK      pedidos-retry-2000 não recebeu o -7: 1
+   OK      pedidos-retry-4000 não recebeu o -7: 1
+
+RESULTADO: todas as conferências passaram

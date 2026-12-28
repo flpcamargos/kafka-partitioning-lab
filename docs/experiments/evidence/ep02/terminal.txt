@@ -1,0 +1,165 @@
+# ep02/terminal, 2026-12-28 09:50:23 -0300, apache/kafka:4.4.0
+
+## Fala 11: três controllers, um deles ativo
+
+$ bin/kafka-metadata-quorum.sh --bootstrap-server localhost:9092 describe --replication | cut -f1,3,7
+NodeId	LogEndOffset	Status  
+103   	30          	Leader  
+101   	30          	Follower
+102   	30          	Follower
+3     	30          	Observer
+2     	30          	Observer
+1     	30          	Observer
+
+## Falas 13 e 14: 3 partições com fator de replicação 3
+SERVICE        STATUS
+broker-1       Up 11 seconds (healthy)
+broker-2       Up 11 seconds (healthy)
+broker-3       Up 11 seconds (healthy)
+controller-1   Up 11 seconds (healthy)
+controller-2   Up 11 seconds (healthy)
+controller-3   Up 11 seconds (healthy)
+
+$ bin/kafka-topics.sh --create --topic pagamentos --partitions 3 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic pagamentos.
+
+$ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+	Topic: pagamentos	Partition: 0	Leader: 3	Replicas: 3,1,2	Isr: 3,1,2	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 2,3,1	Elr: 	LastKnownElr: 
+   OK      brokers diferentes liderando as 3 partições: 3
+   OK      réplicas no ISR da partição 0: 3
+
+## Fala 15: derruba o líder da partição 0 com docker stop (parada graciosa)
+
+$ docker stop kafka-series-broker-3-1
+kafka-series-broker-3-1
+   o líder era o broker 3, e agora é o 1; a troca apareceu 2018 ms depois do docker stop
+
+$ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+	Topic: pagamentos	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1,2	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 2,1	Elr: 	LastKnownElr: 
+   OK      réplicas no ISR da partição 0: 2
+
+## Fala 16: o broker volta, alcança o líder e entra no ISR
+
+$ docker start kafka-series-broker-3-1
+kafka-series-broker-3-1
+   voltou ao ISR 4359 ms depois do docker start
+
+$ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+	Topic: pagamentos	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1,2,3	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 1,2,3	Elr: 	LastKnownElr: 
+   OK      o líder ainda não é a réplica preferida: sim
+
+$ bin/kafka-leader-election.sh --bootstrap-server localhost:9092 --election-type preferred --all-topic-partitions | cut -c1-200
+Successfully completed leader election (PREFERRED) for partitions pagamentos-0
+
+$ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+	Topic: pagamentos	Partition: 0	Leader: 3	Replicas: 3,1,2	Isr: 1,2,3	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
+	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 1,2,3	Elr: 	LastKnownElr: 
+   OK      a liderança voltou para a réplica preferida: 3
+
+## Falas 15 e 16, de novo: mais 2 rodadas da parada graciosa
+   rodada 2: líder 3 -> 1 em 2171 ms; de volta ao ISR em 9533 ms
+   rodada 3: líder 1 -> 3 em 1921 ms; de volta ao ISR em 10503 ms
+
+## Falas 7 e 15, variação: queda brusca com docker kill, 3 rodadas
+   sem a parada graciosa, o controller espera o broker.session.timeout.ms (9 s) antes de trocar o líder
+   rodada 1: líder 3 -> 1 em 10190 ms; de volta ao ISR em 4455 ms
+   rodada 2: líder 1 -> 3 em 11566 ms; de volta ao ISR em 4309 ms
+   rodada 3: líder 3 -> 1 em 8291 ms; de volta ao ISR em 4428 ms
+
+## Fala 17: os padrões do broker
+
+$ bin/kafka-configs.sh --bootstrap-server localhost:9092 --describe --entity-type brokers --entity-name 1 --all | grep -oE '^ +(default.replication.factor|min.insync.replicas|replica.lag.time.max.ms|leader.imbalance.check.interval.seconds|auto.leader.rebalance.enable|unclean.leader.election.enable|broker.session.timeout.ms)=[^ ]+'
+  auto.leader.rebalance.enable=true
+  broker.session.timeout.ms=9000
+  default.replication.factor=1
+  leader.imbalance.check.interval.seconds=300
+  min.insync.replicas=1
+  replica.lag.time.max.ms=30000
+  unclean.leader.election.enable=false
+
+## Fala 18: ISR abaixo do min.insync.replicas
+
+$ bin/kafka-topics.sh --create --topic pedidos-min2 --partitions 1 --replication-factor 3 --config min.insync.replicas=2 --bootstrap-server localhost:9092
+Created topic pedidos-min2.
+
+$ bin/kafka-topics.sh --create --topic pedidos-min1 --partitions 1 --replication-factor 3 --config min.insync.replicas=1 --bootstrap-server localhost:9092
+Created topic pedidos-min1.
+
+$ echo 'antes' | bin/kafka-console-producer.sh --topic pedidos-min2 --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+
+$ docker stop kafka-series-broker-2-1
+kafka-series-broker-2-1
+
+$ docker stop kafka-series-broker-3-1
+kafka-series-broker-3-1
+
+$ bin/kafka-topics.sh --describe --topic pedidos-min2 --bootstrap-server localhost:9092
+Topic: pedidos-min2	TopicId: lMnEgSq8R0mROAe7NWH4Uw	PartitionCount: 1	ReplicationFactor: 3	Configs: min.insync.replicas=2
+	Topic: pedidos-min2	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1	Elr: 3	LastKnownElr: 
+   acks=all com min.insync.replicas=2 e só uma réplica viva:
+
+$ echo 'recusada' | bin/kafka-console-producer.sh --topic pedidos-min2 --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+      1 ERROR Error when sending message to topic pedidos-min2 with key: null, value: 8 bytes with error: (org.apache.kafka.clients.producer.internals.ErrorLoggingCallback)
+      1 org.apache.kafka.common.errors.NotEnoughReplicasException: Messages are rejected since there are fewer in-sync replicas than required.
+   OK      o produtor recebe NotEnoughReplicas: sim
+   acks=all com min.insync.replicas=1 e só uma réplica viva (ep. 6, fala 17: o all virou uma):
+
+$ echo 'uma-copia-so' | bin/kafka-console-producer.sh --topic pedidos-min1 --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+   OK      gravou com uma cópia só: uma-copia-so
+   acks=1 no tópico com min.insync.replicas=2: o mínimo não barra a escrita...
+
+$ echo 'com-acks-1' | bin/kafka-console-producer.sh --topic pedidos-min2 --bootstrap-server localhost:9092 --command-property acks=1 --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+
+$ bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic pedidos-min2 --time latest
+pedidos-min2:0:1
+   o consumidor vê: antes
+   ...mas, com Eligible Leader Replicas ligado, o consumidor só vê a mensagem quando o ISR volta ao mínimo
+
+$ docker start kafka-series-broker-2-1
+kafka-series-broker-2-1
+
+$ docker start kafka-series-broker-3-1
+kafka-series-broker-3-1
+   com o ISR de volta, o consumidor vê: antes com-acks-1
+   OK      a escrita com acks=1 ficou escondida enquanto o ISR estava abaixo do mínimo: antes
+   OK      e apareceu depois: antes com-acks-1
+
+## Fala 19: cai a última réplica do ISR, e só volta uma que está fora dele
+
+$ bin/kafka-topics.sh --create --topic contas --replica-assignment 2:3 --bootstrap-server localhost:9092
+Created topic contas.
+
+$ echo 'saldo-1' | bin/kafka-console-producer.sh --topic contas --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+
+$ docker stop kafka-series-broker-3-1
+kafka-series-broker-3-1
+
+$ echo 'saldo-2-so-no-broker-2' | bin/kafka-console-producer.sh --topic contas --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
+
+$ docker stop kafka-series-broker-2-1
+kafka-series-broker-2-1
+
+$ docker start kafka-series-broker-3-1
+kafka-series-broker-3-1
+
+$ bin/kafka-topics.sh --describe --topic contas --bootstrap-server localhost:9092
+Topic: contas	TopicId: qyrzalHlSxGOMPgBd5QX6w	PartitionCount: 1	ReplicationFactor: 2	Configs: min.insync.replicas=1
+	Topic: contas	Partition: 0	Leader: none	Replicas: 2,3	Isr: 	Elr: 2	LastKnownElr: 2
+   OK      o Kafka prefere ficar sem líder a eleger a réplica atrasada: none
+
+$ docker start kafka-series-broker-2-1
+kafka-series-broker-2-1
+   OK      nenhuma mensagem confirmada se perdeu: saldo-1 saldo-2-so-no-broker-2
+
+RESULTADO: todas as conferências passaram

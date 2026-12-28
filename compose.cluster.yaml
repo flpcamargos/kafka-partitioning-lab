@@ -1,0 +1,153 @@
+# Cluster dos episódios da série: 3 brokers e 3 controllers em KRaft (Kafka 4.4.0).
+# Controllers separados: dá para derrubar 2 brokers sem perder o quórum de metadados.
+# Uso: docker compose -f compose.cluster.yaml up -d --wait
+name: kafka-series
+
+x-kafka: &kafka
+  image: apache/kafka:4.4.0
+  healthcheck:
+    test: ["CMD-SHELL", "timeout 1 bash -c \"</dev/tcp/$$(hostname)/$${HEALTH_PORT}\""]
+    interval: 2s
+    timeout: 3s
+    retries: 45
+
+x-env: &env
+  CLUSTER_ID: c2VyaWUta2Fma2EtbGFiMQ
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 101@controller-1:9093,102@controller-2:9093,103@controller-3:9093
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+  KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+  KAFKA_JMX_PORT: 9999
+
+x-controller: &controller
+  <<: *env
+  KAFKA_PROCESS_ROLES: controller
+  KAFKA_LISTENERS: CONTROLLER://:9093
+  HEALTH_PORT: 9093
+
+x-broker: &broker
+  <<: *env
+  KAFKA_PROCESS_ROLES: broker
+  # INTERNAL: dentro do container, localhost:9092 responde como nos comandos dos roteiros
+  KAFKA_LISTENERS: INTERNAL://:9092,HOST://:29092
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 2
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  HEALTH_PORT: 9092
+
+services:
+  controller-1:
+    <<: *kafka
+    hostname: controller-1
+    environment:
+      <<: *controller
+      KAFKA_NODE_ID: 101
+  controller-2:
+    <<: *kafka
+    hostname: controller-2
+    environment:
+      <<: *controller
+      KAFKA_NODE_ID: 102
+  controller-3:
+    <<: *kafka
+    hostname: controller-3
+    environment:
+      <<: *controller
+      KAFKA_NODE_ID: 103
+
+  broker-1:
+    <<: *kafka
+    hostname: broker-1
+    # Só em 127.0.0.1: o cluster não tem autenticação
+    # Portas abaixo de 32768: acima fica a faixa efêmera do Linux, e um cliente poderia tomar a porta de um broker parado
+    ports: ["127.0.0.1:29092:29092"]
+    environment:
+      <<: *broker
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-1:9092,HOST://localhost:29092
+  broker-2:
+    <<: *kafka
+    hostname: broker-2
+    ports: ["127.0.0.1:29093:29092"]
+    environment:
+      <<: *broker
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-2:9092,HOST://localhost:29093
+  broker-3:
+    <<: *kafka
+    hostname: broker-3
+    ports: ["127.0.0.1:29094:29092"]
+    environment:
+      <<: *broker
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-3:9092,HOST://localhost:29094
+
+  # Consumidor lento dos ep. 4 e 9: só sobe com --profile demo. Antes: ./gradlew :series-lab:classes
+  consumidor:
+    image: apache/kafka:4.4.0
+    profiles: [demo]
+    entrypoint: ["java", "-Xmx64m", "-cp", "/demo:/opt/kafka/libs/*", "com.partitioninglab.series.scaling.SlowConsumer"]
+    volumes:
+      - ./series-lab/build/classes/java/main:/demo:ro
+    environment:
+      TOPIC: ${TOPIC:-pagamentos-ep4}
+      GROUP_ID: ${GROUP_ID:-extrato-ep4}
+      PROCESSING_MS: ${PROCESSING_MS:-500}
+
+  # App Spring do ep. 7 (--profile demo). Antes: ./gradlew :series-lab:installDist
+  pedidos-app:
+    image: apache/kafka:4.4.0
+    profiles: [demo]
+    entrypoint: ["java", "-Xmx256m", "-cp", "/app/*", "com.partitioninglab.series.retry.RetryApplication"]
+    volumes:
+      - ./series-lab/build/install/series-lab/lib:/app:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:9092
+      SPRING_PROFILES_ACTIVE: ${PERFIL:-bloqueante}
+      SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: ${OFFSET_RESET:-earliest}
+
+  # Ep. 8, Outbox com CDC (--profile cdc)
+  postgres:
+    image: postgres:17
+    profiles: [cdc]
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo   # banco descartável, sem porta exposta
+      POSTGRES_DB: loja
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U demo -d loja"]
+      interval: 1s
+      retries: 60
+  connect:
+    image: debezium/connect:3.0.0.Final
+    profiles: [cdc]
+    environment:
+      BOOTSTRAP_SERVERS: broker-1:9092,broker-2:9092,broker-3:9092
+      GROUP_ID: connect-ep8
+      CONFIG_STORAGE_TOPIC: connect-config
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      HEAP_OPTS: -Xms256m -Xmx512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:8083/connectors"]
+      interval: 2s
+      retries: 60
+
+  # Kubernetes descartável da demo de KEDA do ep. 4 (--profile keda). O k3s precisa de privileged para rodar em container
+  k3s:
+    image: rancher/k3s:v1.34.1-k3s1
+    profiles: [keda]
+    privileged: true
+    command: ["server", "--disable=traefik,servicelb,metrics-server"]
+    volumes:
+      - ./series-lab/build/classes/java/main:/demo:ro
+    healthcheck:
+      test: ["CMD-SHELL", "kubectl get nodes | grep -q ' Ready'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

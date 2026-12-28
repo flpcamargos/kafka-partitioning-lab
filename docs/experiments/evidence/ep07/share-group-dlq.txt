@@ -1,0 +1,12 @@
+# ep07/share-group-dlq, 2026-12-28T10:29:55-03:00, apache/kafka:4.4.0
+share.version num cluster 4.4 novo: 2
+errors.deadletterqueue.copy.record.enable = true
+errors.deadletterqueue.topic.name = dlq.pedidos
+aceitos pelo consumidor: [100, 80]
+na DLQ, sem código de publicação na aplicação: -5
+  header __dlq.errors.topic = pedidos
+  header __dlq.errors.partition = 0
+  header __dlq.errors.offset = 1
+  header __dlq.errors.group = pedidos-share
+  header __dlq.errors.delivery.count = 1
+  header __dlq.errors.message = Offset rejected by client.

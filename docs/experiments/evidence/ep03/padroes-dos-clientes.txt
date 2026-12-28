@@ -1,0 +1,19 @@
+# ep03/padroes-dos-clientes, 2026-12-28T10:29:09-03:00, apache/kafka:4.4.0
+consumidor, kafka-clients 4.4.0:
+  auto.commit.interval.ms = 5000
+  auto.offset.reset = latest
+  enable.auto.commit = true
+  group.protocol = classic
+  heartbeat.interval.ms = 3000
+  isolation.level = read_uncommitted
+  max.poll.interval.ms = 300000
+produtor, kafka-clients 4.4.0:
+  acks = all
+  batch.size = 16384
+  delivery.timeout.ms = 120000
+  enable.idempotence = true
+  linger.ms = 5
+  max.in.flight.requests.per.connection = 5
+  partitioner.adaptive.partitioning.enable = true
+  retries = 2147483647
+  partitioner.class = null

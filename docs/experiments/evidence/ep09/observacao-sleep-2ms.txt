@@ -1,0 +1,15 @@
+# ep09/observacao-sleep-2ms, revisão do PR 1, 2026-12-28, versão antiga do teste (2 e 40 ms por mensagem, razão mínima de 5)
+
+## Execução 1, check completo: falhou
+lag 200, 2 ms por mensagem: 3115 ms para zerar
+lag 200, 40 ms por mensagem: 9450 ms para zerar
+
+## Execução 2, check completo: passou
+lag 200, 2 ms por mensagem: 546 ms para zerar
+lag 200, 40 ms por mensagem: 8112 ms para zerar
+
+## Execuções 3 a 6, só este teste: passaram
+2 ms por mensagem: 584, 595, 595 e 526 ms para zerar
+40 ms por mensagem: 8102, 8097, 8116 e 8127 ms para zerar
+
+Na execução 1, 3115 ms / 200 mensagens = 15,6 ms por sleep(2). Causa provável, não provada: a resolução do relógio do Windows.

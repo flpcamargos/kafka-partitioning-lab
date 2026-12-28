@@ -1,0 +1,14 @@
+# ep06/observacao-lote-preso, 2026-12-28, apache/kafka:4.4.0
+# Trechos do log do producer-4 (idempotente, linger.ms=0, 3000 envios num tópico recém-criado com 2 partições).
+# Resultado: partições com [1500, 1398] registros; os 102 que faltam expiraram no delivery.timeout.ms de 120 s.
+# Aconteceu numa execução; não foi reproduzido de propósito.
+03:38:43.365 producer-4] Got error produce response with correlation id 5 on topic-partition rr-f7089ae9-1 -> NOT_LEADER_OR_FOLLOWER
+03:38:43.472 producer-4] Got error produce response with correlation id 21 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+03:38:43.690 producer-4] Got error produce response with correlation id 26 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+03:38:44.125 producer-4] Got error produce response with correlation id 31 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+03:38:45.066 producer-4] Got error produce response with correlation id 34 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+03:38:46.069 producer-4] Got error produce response with correlation id 35 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+...
+03:40:41.697 producer-4] Got error produce response with correlation id 151 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+03:40:42.708 producer-4] Got error produce response with correlation id 152 on topic-partition rr-f7089ae9-1 -> OUT_OF_ORDER_SEQUENCE_NUMBER
+tentativas com OUT_OF_ORDER_SEQUENCE_NUMBER: 122

@@ -1,0 +1,8 @@
+# ep04/alter-partitions, 2026-12-28T10:29:06-03:00, apache/kafka:4.4.0
+100 chaves (cliente-0 a cliente-99), de 6 para 12 partições
+chaves que mudaram de partição: 45 de 100
+cliente-42: partição 5 antes, partição 5 depois
+cliente-42 num tópico de 3 partições: partição 2
+cliente-1: partição 1 antes, partição 7 depois
+eventos de cliente-1 no log: [antes na partição 1, depois na partição 7]
+os 100 eventos antigos continuam nas partições de antes: o Kafka não move dados

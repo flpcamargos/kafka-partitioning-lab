@@ -1,0 +1,6 @@
+# ep03/ordem-por-particao, 2026-12-28T10:29:06-03:00, apache/kafka:4.4.0
+ordem de escrita: 1, 2, 3 ... 12
+ordem de leitura: [1, 4, 7, 10, 3, 6, 9, 12, 2, 5, 8, 11]
+partição 0: [3, 6, 9, 12]
+partição 1: [1, 4, 7, 10]
+partição 2: [2, 5, 8, 11]

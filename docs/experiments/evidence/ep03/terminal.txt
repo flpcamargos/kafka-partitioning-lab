@@ -1,0 +1,100 @@
+# ep03/terminal, 2026-12-28 09:55:35 -0300, apache/kafka:4.4.0
+
+## Fala 10: 3 partições e 30 eventos sem chave, com seq
+
+$ bin/kafka-topics.sh --create --topic pagamentos-ep3 --partitions 3 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic pagamentos-ep3.
+
+$ seq 1 30 | bin/kafka-console-producer.sh --topic pagamentos-ep3 --bootstrap-server localhost:9092
+pagamentos-ep3:0:0
+pagamentos-ep3:1:30
+pagamentos-ep3:2:0
+   partições que receberam algum evento: 1 de 3 (sem chave, o sticky manda o lote inteiro para uma partição)
+
+## Fala 10, variação com chave: os mesmos 30 eventos espalhados por cliente
+
+$ seq 1 30 | awk '{print "cliente-" ($1 % 10) ":" $1}' | bin/kafka-console-producer.sh --topic pagamentos-ep3 --reader-property parse.key=true --reader-property key.separator=: --bootstrap-server localhost:9092
+pagamentos-ep3:0:12
+pagamentos-ep3:1:45
+pagamentos-ep3:2:3
+   OK      partições com evento: 3
+   OK      total de eventos: 60
+
+## Fala 3: cada chave fica numa partição só, em ordem
+Partition:1	Offset:31	cliente-2	2
+Partition:1	Offset:32	cliente-4	4
+Partition:1	Offset:36	cliente-2	12
+Partition:1	Offset:37	cliente-4	14
+Partition:1	Offset:41	cliente-2	22
+Partition:1	Offset:42	cliente-4	24
+Partition:0	Offset:0	cliente-3	3
+Partition:0	Offset:4	cliente-3	13
+Partition:0	Offset:8	cliente-3	23
+   OK      chaves que aparecem em mais de uma partição: 0
+
+## Falas 8 e 11: dois grupos leem o mesmo tópico, cada um com o seu offset
+   OK      eventos lidos pelo grupo extrato: 60
+   OK      eventos lidos pelo grupo notificacao: 60
+
+## Fala 12: CURRENT-OFFSET, LOG-END-OFFSET e LAG
+
+$ seq 31 40 | bin/kafka-console-producer.sh --topic pagamentos-ep3 --bootstrap-server localhost:9092
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato
+
+Consumer group 'extrato' has no active members.
+
+GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+extrato         pagamentos-ep3  0          12              22              10              -               -               -
+extrato         pagamentos-ep3  1          45              45              0               -               -               -
+extrato         pagamentos-ep3  2          3               3               0               -               -               -
+
+Consumer group 'extrato' has no active members.
+   OK      lag depois de 10 eventos novos: 10
+
+## Fala 13: o reset é recusado com o grupo ativo
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --reset-offsets --group extrato --topic pagamentos-ep3 --to-earliest --execute 2>&1
+
+Error: Assignments can only be reset if the group 'extrato' is inactive, but the current state is Stable.
+
+GROUP           TOPIC           PARTITION  NEW-OFFSET
+   OK      a ferramenta recusa: sim
+
+## Fala 13: com o grupo parado, --dry-run só mostra e --execute aplica
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --reset-offsets --group extrato --topic pagamentos-ep3 --to-earliest
+WARN: No action will be performed as the --execute option is missing. In version 5.0, this command will require either --dry-run or --execute to be specified. You should add the --dry-run option explicitly if you are scripting this command and want to keep the current default behavior without prompting.
+
+GROUP           TOPIC           PARTITION  NEW-OFFSET
+extrato         pagamentos-ep3  1          0
+extrato         pagamentos-ep3  0          0
+extrato         pagamentos-ep3  2          0
+
+Consumer group 'extrato' has no active members.
+   OK      o dry-run não mudou nada: 70
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --reset-offsets --group extrato --topic pagamentos-ep3 --to-earliest --execute
+
+GROUP           TOPIC           PARTITION  NEW-OFFSET
+extrato         pagamentos-ep3  1          0
+extrato         pagamentos-ep3  0          0
+extrato         pagamentos-ep3  2          0
+
+Consumer group 'extrato' has no active members.
+   OK      offset do extrato depois do reset: 0
+   OK      o extrato relê tudo: 70
+
+Consumer group 'notificacao' has no active members.
+   OK      o offset do notificacao nem se mexeu: 60
+
+## Fala 11: com offset guardado, o --from-beginning não relê
+   OK      eventos lidos de novo com --from-beginning: 0
+
+## Fala 15: um grupo novo, sem --from-beginning, num tópico com 70 eventos
+
+$ bin/kafka-console-consumer.sh --topic pagamentos-ep3 --group novo --timeout-ms 6000 --bootstrap-server localhost:9092 2>&1 | grep Processed
+Processed a total of 0 messages
+   OK      eventos lidos pelo grupo novo: 0
+
+RESULTADO: todas as conferências passaram

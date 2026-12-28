@@ -1,0 +1,42 @@
+# Ep. 4, falas 10 a 16: consumidor de 500 ms por mensagem escalado pela lag
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: extrato}
+spec:
+  replicas: 0
+  selector: {matchLabels: {app: extrato}}
+  template:
+    metadata: {labels: {app: extrato}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: extrato
+          image: apache/kafka:4.4.0
+          imagePullPolicy: Never
+          command: ["java", "-Xmx64m", "-cp", "/demo:/opt/kafka/libs/*", "com.partitioninglab.series.scaling.SlowConsumer"]
+          env:
+            - {name: BOOTSTRAP_SERVERS, value: "broker-1:9092"}
+            - {name: TOPIC, value: pagamentos-keda}
+            - {name: GROUP_ID, value: extrato-keda}
+            - {name: PROCESSING_MS, value: "500"}
+          volumeMounts: [{name: demo, mountPath: /demo}]
+      volumes: [{name: demo, hostPath: {path: /demo}}]
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: extrato}
+spec:
+  scaleTargetRef: {name: extrato}
+  pollingInterval: 5      # padrão 30; menor para caber na gravação
+  cooldownPeriod: 15      # padrão 300
+  minReplicaCount: 0
+  maxReplicaCount: 10     # acima das 6 partições, para quem limita ser a partição
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: broker-1:9092
+        consumerGroup: extrato-keda
+        topic: pagamentos-keda
+        lagThreshold: "10"
+        offsetResetPolicy: earliest
+        allowIdleConsumers: "false"

@@ -1,0 +1,13 @@
+# ep03/max-poll-interval, 2026-12-28T10:29:09-03:00, apache/kafka:4.4.0
+rodada 1
+consumidor A recebeu a mensagem e parou de chamar poll() (max.poll.interval.ms=6000)
+consumidor B recebeu a partição e a mesma mensagem (pagamento-1) 6,1 s depois
+quando A tenta commitar, recebe CommitFailedException: ele já não faz parte do grupo
+rodada 2
+consumidor A recebeu a mensagem e parou de chamar poll() (max.poll.interval.ms=6000)
+consumidor B recebeu a partição e a mesma mensagem (pagamento-1) 6,1 s depois
+quando A tenta commitar, recebe CommitFailedException: ele já não faz parte do grupo
+rodada 3
+consumidor A recebeu a mensagem e parou de chamar poll() (max.poll.interval.ms=6000)
+consumidor B recebeu a partição e a mesma mensagem (pagamento-1) 6,1 s depois
+quando A tenta commitar, recebe CommitFailedException: ele já não faz parte do grupo

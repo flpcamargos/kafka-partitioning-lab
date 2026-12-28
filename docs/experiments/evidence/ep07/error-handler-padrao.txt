@@ -1,0 +1,7 @@
+# ep07/error-handler-padrao, 2026-12-28T11:47:17-03:00, apache/kafka:4.4.0
+rodada 1: DefaultErrorHandler sem argumento, fetch.max.wait.ms=500: o -5 foi entregue 10 vezes em 4540 ms e depois pulado; processados: [100, 80]
+rodada 1: DefaultErrorHandler sem argumento, fetch.max.wait.ms=50: o -5 foi entregue 10 vezes em 486 ms e depois pulado; processados: [100, 80]
+rodada 2: DefaultErrorHandler sem argumento, fetch.max.wait.ms=500: o -5 foi entregue 10 vezes em 4530 ms e depois pulado; processados: [100, 80]
+rodada 2: DefaultErrorHandler sem argumento, fetch.max.wait.ms=50: o -5 foi entregue 10 vezes em 480 ms e depois pulado; processados: [100, 80]
+rodada 3: DefaultErrorHandler sem argumento, fetch.max.wait.ms=500: o -5 foi entregue 10 vezes em 4528 ms e depois pulado; processados: [100, 80]
+rodada 3: DefaultErrorHandler sem argumento, fetch.max.wait.ms=50: o -5 foi entregue 10 vezes em 479 ms e depois pulado; processados: [100, 80]

@@ -1,0 +1,139 @@
+# ep08/cdc, 2026-12-28 10:03:36 -0300, apache/kafka:4.4.0
+
+## Sobe Postgres (wal_level=logical) e Kafka Connect com Debezium
+   OK      wal_level: logical
+
+loja=# CREATE TABLE pedidos (id text PRIMARY KEY, valor int);
+CREATE TABLE outbox (id uuid PRIMARY KEY, aggregatetype text, aggregateid text, type text, payload text);
+CREATE TABLE
+CREATE TABLE
+
+$ bin/kafka-topics.sh --create --topic outbox.event.pedido --partitions 3 --replication-factor 3  --bootstrap-server localhost:9092
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic outbox.event.pedido.
+
+## Fala 9: conector com o Outbox Event Router
+{"connector.class":"io.debezium.connector.postgresql.PostgresConnector","plugin.name":"pgoutput",
+"database.hostname":"postgres","database.user":"demo","database.password":"demo","database.dbname":"loja",
+"topic.prefix":"loja","table.include.list":"public.outbox","tombstones.on.delete":"false",
+"key.converter":"org.apache.kafka.connect.storage.StringConverter","value.converter":"org.apache.kafka.connect.storage.StringConverter",
+"transforms":"outbox","transforms.outbox.type":"io.debezium.transforms.outbox.EventRouter"}
+PUT /connectors/outbox/config: HTTP 201
+
+## Falas 5 e 13: pedido e evento na mesma transação, com DELETE do evento
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-1', 100) ON CONFLICT (id) DO UPDATE SET valor = 100;
+INSERT INTO outbox VALUES ('11111111-1111-1111-1111-111111111111', 'pedido', 'p-1', 'PedidoCriado', '{"pedido": "p-1", "valor": 100}');
+DELETE FROM outbox WHERE id = '11111111-1111-1111-1111-111111111111';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-2', 250) ON CONFLICT (id) DO UPDATE SET valor = 250;
+INSERT INTO outbox VALUES ('22222222-2222-2222-2222-222222222222', 'pedido', 'p-2', 'PedidoCriado', '{"pedido": "p-2", "valor": 250}');
+DELETE FROM outbox WHERE id = '22222222-2222-2222-2222-222222222222';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-1', 90) ON CONFLICT (id) DO UPDATE SET valor = 90;
+INSERT INTO outbox VALUES ('33333333-3333-3333-3333-333333333333', 'pedido', 'p-1', 'PedidoAlterado', '{"pedido": "p-1", "valor": 90}');
+DELETE FROM outbox WHERE id = '33333333-3333-3333-3333-333333333333';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+
+loja=# SELECT count(*) AS linhas_na_outbox FROM outbox;
+ linhas_na_outbox 
+------------------
+                0
+(1 row)
+
+   OK      linhas na outbox: 0
+
+## Falas 9 e 10: aggregateid virou a chave, e o id foi para um header
+
+$ bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic outbox.event.pedido --from-beginning --timeout-ms 5000 --formatter-property print.partition=true --formatter-property print.headers=true --formatter-property print.key=true 2>/dev/null
+Partition:1	id:11111111-1111-1111-1111-111111111111	p-1	{"pedido": "p-1", "valor": 100}
+Partition:1	id:22222222-2222-2222-2222-222222222222	p-2	{"pedido": "p-2", "valor": 250}
+Partition:1	id:33333333-3333-3333-3333-333333333333	p-1	{"pedido": "p-1", "valor": 90}
+   OK      eventos com header id: 3
+   OK      partições usadas pelo p-1: 1
+
+## Fala 16: o relay para, o pedido é gravado mesmo assim, e o evento sai quando ele volta
+
+$ docker stop kafka-series-connect-1
+kafka-series-connect-1
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-3', 50) ON CONFLICT (id) DO UPDATE SET valor = 50;
+INSERT INTO outbox VALUES ('44444444-4444-4444-4444-444444444444', 'pedido', 'p-3', 'PedidoCriado', '{"pedido": "p-3", "valor": 50}');
+DELETE FROM outbox WHERE id = '44444444-4444-4444-4444-444444444444';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+   OK      eventos no tópico com o relay parado: 3
+
+$ docker start kafka-series-connect-1
+kafka-series-connect-1
+   rodada 1: p-3 publicado 9 s depois do start (inclui subir o Connect)
+
+$ docker stop kafka-series-connect-1
+kafka-series-connect-1
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-4', 50) ON CONFLICT (id) DO UPDATE SET valor = 50;
+INSERT INTO outbox VALUES ('55555555-5555-5555-5555-555555555555', 'pedido', 'p-4', 'PedidoCriado', '{"pedido": "p-4", "valor": 50}');
+DELETE FROM outbox WHERE id = '55555555-5555-5555-5555-555555555555';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+   OK      eventos no tópico com o relay parado: 4
+
+$ docker start kafka-series-connect-1
+kafka-series-connect-1
+   rodada 2: p-4 publicado 7 s depois do start (inclui subir o Connect)
+
+$ docker stop kafka-series-connect-1
+kafka-series-connect-1
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-5', 50) ON CONFLICT (id) DO UPDATE SET valor = 50;
+INSERT INTO outbox VALUES ('66666666-6666-6666-6666-666666666666', 'pedido', 'p-5', 'PedidoCriado', '{"pedido": "p-5", "valor": 50}');
+DELETE FROM outbox WHERE id = '66666666-6666-6666-6666-666666666666';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+   OK      eventos no tópico com o relay parado: 5
+
+$ docker start kafka-series-connect-1
+kafka-series-connect-1
+   rodada 3: p-5 publicado 7 s depois do start (inclui subir o Connect)
+
+$ bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic outbox.event.pedido --from-beginning --timeout-ms 5000 --formatter-property print.partition=true --formatter-property print.headers=true --formatter-property print.key=true 2>/dev/null | grep -E 'p-[345]'
+Partition:2	id:66666666-6666-6666-6666-666666666666	p-5	{"pedido": "p-5", "valor": 50}
+Partition:1	id:44444444-4444-4444-4444-444444444444	p-3	{"pedido": "p-3", "valor": 50}
+Partition:1	id:55555555-5555-5555-5555-555555555555	p-4	{"pedido": "p-4", "valor": 50}
+
+RESULTADO: todas as conferências passaram

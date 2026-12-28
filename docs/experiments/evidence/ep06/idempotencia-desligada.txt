@@ -1,0 +1,8 @@
+# ep06/idempotencia-desligada, 2026-12-28T10:29:56-03:00, apache/kafka:4.4.0
+padrões          -> enable.idempotence efetivo = true
+acks=1           -> enable.idempotence efetivo = false
+  log do cliente: INFO Idempotence will be disabled because acks is set to 1, not set to 'all'.
+retries=0        -> enable.idempotence efetivo = false
+  log do cliente: INFO Idempotence will be disabled because retries is set to 0.
+max.in.flight=6  -> ConfigException: To use the idempotent producer, max.in.flight.requests.per.connection must be set to at most 5. Current value is 6.
+acks=1 com enable.idempotence=true explícito -> ConfigException: Must set acks to all in order to use the idempotent producer. Otherwise we cannot guarantee idempotence.

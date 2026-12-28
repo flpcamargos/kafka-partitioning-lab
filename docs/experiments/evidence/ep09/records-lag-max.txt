@@ -1,0 +1,3 @@
+# ep09/records-lag-max, 2026-12-28T10:30:57-03:00, apache/kafka:4.4.0
+fim do log 500 - offset do grupo 100 = lag 400
+records-lag-max, lida das métricas do próprio consumidor: 400

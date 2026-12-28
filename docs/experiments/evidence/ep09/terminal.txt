@@ -1,0 +1,80 @@
+# ep09/terminal, 2026-12-28 11:34:08 -0300, apache/kafka:4.4.0
+
+## Fala 2: LAG = LOG-END-OFFSET - CURRENT-OFFSET
+
+$ bin/kafka-topics.sh --create --topic pagamentos-ep9 --partitions 3 --replication-factor 3 --config min.insync.replicas=2 --bootstrap-server localhost:9092
+Created topic pagamentos-ep9.
+
+$ seq 1 300 | bin/kafka-console-producer.sh --topic pagamentos-ep9 --bootstrap-server localhost:9092 --command-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner
+
+$ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group extrato-ep9
+
+GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                       HOST            CLIENT-ID
+extrato-ep9     pagamentos-ep9  0          0               100             100             631e929050e2-d2e61837-a704-411a-b463-118066d54a9e /172.19.0.8     631e929050e2
+extrato-ep9     pagamentos-ep9  1          0               100             100             631e929050e2-d2e61837-a704-411a-b463-118066d54a9e /172.19.0.8     631e929050e2
+extrato-ep9     pagamentos-ep9  2          12              100             88              631e929050e2-d2e61837-a704-411a-b463-118066d54a9e /172.19.0.8     631e929050e2
+   OK      linhas em que LAG = LOG-END - CURRENT: 3
+
+## Falas 4 e 5: cluster saudável, as duas métricas em zero
+
+$ bin/kafka-jmx.sh --jmx-url service:jmx:rmi:///jndi/rmi://localhost:9999/jmxrmi --one-time --object-name kafka.server:type=ReplicaManager,name=UnderReplicatedPartitions --attributes Value
+   broker-1  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+   broker-2  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+   broker-3  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+   OK      soma de UnderMinIsrPartitionCount em zero: sim
+
+## Fala 6: ActiveControllerCount, só um nó com 1
+
+$ bin/kafka-jmx.sh --jmx-url service:jmx:rmi:///jndi/rmi://localhost:9999/jmxrmi --one-time --object-name kafka.controller:type=KafkaController,name=ActiveControllerCount --attributes Value
+   controller-1 ActiveControllerCount=0
+   controller-2 ActiveControllerCount=0
+   controller-3 ActiveControllerCount=1
+   OK      soma nos 3 controllers: 1
+
+## Fala 4: um broker cai, UnderReplicatedPartitions sai do zero
+
+$ docker stop kafka-series-broker-3-1
+kafka-series-broker-3-1
+   broker-1  UnderReplicatedPartitions=26   UnderMinIsrPartitionCount=0
+   broker-2  UnderReplicatedPartitions=28   UnderMinIsrPartitionCount=0
+   OK      UnderMinIsr de pagamentos-ep9 com ISR 2 e mínimo 2: acks=all grava: sim
+
+## Fala 5: cai o segundo, UnderMinIsrPartitionCount sai do zero e acks=all recebe erro
+
+$ docker stop kafka-series-broker-2-1
+kafka-series-broker-2-1
+   broker-1  UnderReplicatedPartitions=54   UnderMinIsrPartitionCount=3
+[2026-12-28 14:35:01,677] WARN [Producer clientId=console-producer] Got error produce response with correlation id 6 on topic-partition pagamentos-ep9-1, retrying (1 attempts left). Error: NOT_ENOUGH_REPLICAS (org.apache.kafka.cli
+[2026-12-28 14:35:01,913] WARN [Producer clientId=console-producer] Got error produce response with correlation id 7 on topic-partition pagamentos-ep9-1, retrying (0 attempts left). Error: NOT_ENOUGH_REPLICAS (org.apache.kafka.cli
+[2026-12-28 14:35:02,329] ERROR Error when sending message to topic pagamentos-ep9 with key: null, value: 6 bytes with error: (org.apache.kafka.clients.producer.internals.ErrorLoggingCallback)
+org.apache.kafka.common.errors.NotEnoughReplicasException: Messages are rejected since there are fewer in-sync replicas than required.
+   OK      o produtor com acks=all recebeu NOT_ENOUGH_REPLICAS: sim
+
+$ docker start kafka-series-broker-2-1 kafka-series-broker-3-1
+kafka-series-broker-2-1
+kafka-series-broker-3-1
+   broker-1  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+   broker-2  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+   broker-3  UnderReplicatedPartitions=0    UnderMinIsrPartitionCount=0
+
+## Fala 15: lag de share group no describe
+
+$ bin/kafka-topics.sh --create --topic entregas-ep9 --partitions 1 --replication-factor 3  --bootstrap-server localhost:9092
+Created topic entregas-ep9.
+
+$ bin/kafka-configs.sh --bootstrap-server localhost:9092 --alter --entity-type groups --entity-name entregadores --add-config share.auto.offset.reset=earliest
+Completed updating config for group entregadores.
+
+$ seq 1 50 | bin/kafka-console-producer.sh --topic entregas-ep9 --bootstrap-server localhost:9092
+
+$ bin/kafka-console-share-consumer.sh --bootstrap-server localhost:9092 --topic entregas-ep9 --group entregadores --max-messages 20 2>&1 | tail -2
+20
+Processed a total of 20 messages
+
+$ bin/kafka-share-groups.sh --bootstrap-server localhost:9092 --describe --group entregadores
+
+GROUP           TOPIC           PARTITION  START-OFFSET  LAG
+entregadores    entregas-ep9    0          20            30
+   OK      a coluna LAG aparece no share group: sim
+
+RESULTADO: todas as conferências passaram

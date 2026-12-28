@@ -1,0 +1,10 @@
+# ep05/particionadores, 2026-12-28T10:29:43-03:00, apache/kafka:4.4.0
+1000 eventos de ~150 bytes, 10 partições, 1 evento por ms
+envio                                  usadas  máx/méd  sequência         trocas
+sem chave, RoundRobinPartitioner        10/10     1,00          1           1000
+sem chave, padrão (16 KB), rodada 1      7/10     1,97        102             11
+sem chave, padrão (16 KB), rodada 2      8/10     2,04        102             11
+sem chave, padrão (16 KB), rodada 3      5/10     4,00        102             11
+sem chave, batch.size=1024              10/10     1,50         24             79
+chave com 3 valores                      3/10     3,34          1           1000
+máx/méd: partição mais cheia sobre a média; sequência: maior número de eventos seguidos na mesma partição

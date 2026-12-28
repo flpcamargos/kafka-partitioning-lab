@@ -1,0 +1,4 @@
+# ep06/ler-processar-escrever, 2026-12-28T10:29:53-03:00, apache/kafka:4.4.0
+1ª tentativa, falhou antes do commit: offset do grupo = null
+2ª tentativa, com commit: offset do grupo = 3
+no log de saída: 6 registros; visíveis com read_committed: [pedido-1-ok, pedido-2-ok, pedido-3-ok]
