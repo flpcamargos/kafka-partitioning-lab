@@ -6,6 +6,7 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.clients.producer.RoundRobinPartitioner;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -155,12 +156,13 @@ class Ep05PartitioningTest {
 
         List<String> finished = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean running = new AtomicBoolean(true);
-        String group = "ordens-" + keyed;
         try (ExecutorService pool = Executors.newFixedThreadPool(3)) {
             for (int i = 0; i < 3; i++) {
+                // Uma thread por partição desde o começo: num grupo, quem entra primeiro leria as três sozinho
+                TopicPartition partition = new TopicPartition(topic, i);
                 pool.submit(() -> {
-                    try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("group.id", group, "auto.offset.reset", "earliest"))) {
-                        consumer.subscribe(List.of(topic));
+                    try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("auto.offset.reset", "earliest"))) {
+                        consumer.assign(List.of(partition));
                         while (running.get()) {
                             for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(200))) {
                                 Thread.sleep(record.value().endsWith("OPEN") ? 60 : 10); // a abertura custa mais

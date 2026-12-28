@@ -74,6 +74,10 @@ class Ep07RetryTest {
             }
             evidence.line("o offset parou em 2, na mensagem -5, e os 5 pedidos bons esperam atrás dela");
             assertThat(lags).containsExactly(2L, 3L, 4L, 5L, 6L);
+            // Depois da 30ª nova tentativa, o DefaultErrorHandler sem recuperador registra o erro e pula a mensagem
+            long start = System.currentTimeMillis();
+            await().atMost(Duration.ofSeconds(60)).until(() -> committed("pedidos-bloqueante") == 8);
+            evidence.line("%d s depois, com as 30 tentativas esgotadas, o -5 foi pulado e os 5 pedidos bons passaram", (System.currentTimeMillis() - start) / 1000);
         }
     }
 
@@ -157,6 +161,9 @@ class Ep07RetryTest {
                     set("share.auto.offset.reset", "earliest"),
                     set("errors.deadletterqueue.topic.name", "dlq.pedidos"),
                     set("errors.deadletterqueue.copy.record.enable", "true")))).all().get();
+            // O alter volta antes de o broker aplicar: sem esperar, o describe ainda mostra os padrões
+            await().atMost(Duration.ofSeconds(10)).until(() -> "dlq.pedidos".equals(
+                    admin.describeConfigs(List.of(resource)).all().get().get(resource).get("errors.deadletterqueue.topic.name").value()));
             admin.describeConfigs(List.of(resource)).all().get().get(resource).entries().stream()
                     .filter(entry -> entry.name().contains("deadletter")).forEach(entry -> evidence.line("%s = %s", entry.name(), entry.value()));
         }
