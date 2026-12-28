@@ -39,7 +39,7 @@ Reforços opcionais: a perda de evento no polling (ep. 8, fala 8) e o fim das 30
 
 ## Branches e commits
 
-Uma em cima da outra, a partir de `main`, que não foi alterada. As quatro estão no GitHub, e nada foi mesclado.
+O trabalho foi feito em quatro branches, uma em cima da outra, a partir de `main`. Elas entraram na `main` pelo [PR 1](https://github.com/flpcamargos/kafka-partitioning-lab/pull/1), no commit `15be8ec`, em 28 dez. 2026, e depois foram apagadas.
 
 | Branch | Conteúdo |
 |---|---|
@@ -48,7 +48,7 @@ Uma em cima da outra, a partir de `main`, que não foi alterada. As quatro estã
 | `experiments/ep05-ep06-ordem-e-garantias` | ep. 5 e 6 |
 | `experiments/ep07-ep09-erros-outbox-lag` | ep. 7 a 9, evidências e toda a documentação |
 
-A última contém tudo. `git log --oneline main..experiments/ep07-ep09-erros-outbox-lag` lista os commits.
+A última continha tudo. `git log --oneline e5b0e69..aee30af` lista os commits.
 
 ## Arquivos
 
@@ -95,4 +95,4 @@ Benchmarks da POC: comandos no [ep. 3](ep03.md) e no [ep. 5](ep05.md).
 - **Não executado, por escolha:** réplica viva e lenta por 30 s (ep. 2), preferência por broker rápido (ep. 5), inversão por retry isolada (ep. 5, fala 16), DLQ do Connect e do Streams (ep. 7) e o KIP-939 (ep. 8). O motivo de cada um está na [matriz](matriz.md).
 - **Com ressalva:** a rodada nova do benchmark de 10 min dividiu a máquina com outros testes. Sirva-se dela como repetição; os números publicados continuam sendo a referência.
 - **Fora do alcance de teste:** números históricos e citações de terceiros (LinkedIn, Uber, Fortune 100) não foram conferidos aqui.
-- **Depende de você:** aprovar os ajustes nos roteiros e fazer o merge.
+- **Depende de você:** aprovar os ajustes nos roteiros.
