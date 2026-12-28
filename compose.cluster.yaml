@@ -62,6 +62,7 @@ services:
   broker-1:
     <<: *kafka
     hostname: broker-1
+    # Portas abaixo de 32768: acima fica a faixa efêmera do Linux, e um cliente poderia tomar a porta de um broker parado
     ports: ["29092:29092"]
     environment:
       <<: *broker
@@ -70,16 +71,42 @@ services:
   broker-2:
     <<: *kafka
     hostname: broker-2
-    ports: ["39092:29092"]
+    ports: ["29093:29092"]
     environment:
       <<: *broker
       KAFKA_NODE_ID: 2
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-2:9092,HOST://localhost:39092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-2:9092,HOST://localhost:29093
   broker-3:
     <<: *kafka
     hostname: broker-3
-    ports: ["49092:29092"]
+    ports: ["29094:29092"]
     environment:
       <<: *broker
       KAFKA_NODE_ID: 3
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-3:9092,HOST://localhost:49092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker-3:9092,HOST://localhost:29094
+
+  # Consumidor lento dos ep. 4 e 9: só sobe com --profile demo. Antes: ./gradlew :series-lab:classes
+  consumidor:
+    image: apache/kafka:4.4.0
+    profiles: [demo]
+    entrypoint: ["java", "-Xmx64m", "-cp", "/demo:/opt/kafka/libs/*", "com.partitioninglab.series.scaling.SlowConsumer"]
+    volumes:
+      - ./series-lab/build/classes/java/main:/demo:ro
+    environment:
+      TOPIC: ${TOPIC:-pagamentos-ep4}
+      GROUP_ID: ${GROUP_ID:-extrato-ep4}
+      PROCESSING_MS: ${PROCESSING_MS:-500}
+
+  # Kubernetes descartável da demo de KEDA do ep. 4 (--profile keda). O k3s precisa de privileged para rodar em container
+  k3s:
+    image: rancher/k3s:v1.34.1-k3s1
+    profiles: [keda]
+    privileged: true
+    command: ["server", "--disable=traefik,servicelb,metrics-server"]
+    volumes:
+      - ./series-lab/build/classes/java/main:/demo:ro
+    healthcheck:
+      test: ["CMD-SHELL", "kubectl get nodes | grep -q ' Ready'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

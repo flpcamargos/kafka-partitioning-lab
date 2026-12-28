@@ -77,6 +77,7 @@ leader_of() { describe_line "$1" "$2" | sed -E 's/.*Leader: ([^[:space:]]+).*/\1
 isr_of() { describe_line "$1" "$2" | sed -E 's/.*Isr: ([0-9,]*).*/\1/'; }
 isr_size() { isr_of "$1" "$2" | tr ',' '\n' | grep -c .; }
 isr_is() { [ "$(isr_size "$1" "$2")" = "$3" ]; }
+leader_is() { [ "$(leader_of "$1" "$2")" = "$3" ]; }
 leader_is_not() { local l; l=$(leader_of "$1" "$2"); [ -n "$l" ] && [ "$l" != "$3" ] && [ "$l" != none ]; }
 
 # Um broker que não seja o de id $1
