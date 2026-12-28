@@ -97,6 +97,46 @@ services:
       GROUP_ID: ${GROUP_ID:-extrato-ep4}
       PROCESSING_MS: ${PROCESSING_MS:-500}
 
+  # App Spring do ep. 7 (--profile demo). Antes: ./gradlew :series-lab:installDist
+  pedidos-app:
+    image: apache/kafka:4.4.0
+    profiles: [demo]
+    entrypoint: ["java", "-Xmx256m", "-cp", "/app/*", "com.partitioninglab.series.retry.RetryApplication"]
+    volumes:
+      - ./series-lab/build/install/series-lab/lib:/app:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: broker-1:9092
+      SPRING_PROFILES_ACTIVE: ${PERFIL:-bloqueante}
+      SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: ${OFFSET_RESET:-earliest}
+
+  # Ep. 8, Outbox com CDC (--profile cdc)
+  postgres:
+    image: postgres:17
+    profiles: [cdc]
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo   # banco descartável, sem porta exposta
+      POSTGRES_DB: loja
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U demo -d loja"]
+      interval: 1s
+      retries: 60
+  connect:
+    image: debezium/connect:3.0.0.Final
+    profiles: [cdc]
+    environment:
+      BOOTSTRAP_SERVERS: broker-1:9092,broker-2:9092,broker-3:9092
+      GROUP_ID: connect-ep8
+      CONFIG_STORAGE_TOPIC: connect-config
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      HEAP_OPTS: -Xms256m -Xmx512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:8083/connectors"]
+      interval: 2s
+      retries: 60
+
   # Kubernetes descartável da demo de KEDA do ep. 4 (--profile keda). O k3s precisa de privileged para rodar em container
   k3s:
     image: rancher/k3s:v1.34.1-k3s1

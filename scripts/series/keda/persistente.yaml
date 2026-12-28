@@ -1,0 +1,46 @@
+# Ep. 9, fala 14: dois ScaledObjects olham o mesmo grupo travado; só muda o excludePersistentLag
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: conta-tudo}
+    spec:
+      replicas: 0
+      selector: {matchLabels: {app: conta-tudo}}
+      template:
+        metadata: {labels: {app: conta-tudo}}
+        spec:
+          terminationGracePeriodSeconds: 1
+          containers: [{name: app, image: "apache/kafka:4.4.0", imagePullPolicy: Never, command: ["sleep", "infinity"]}]
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: ignora-persistente}
+    spec:
+      replicas: 0
+      selector: {matchLabels: {app: ignora-persistente}}
+      template:
+        metadata: {labels: {app: ignora-persistente}}
+        spec:
+          terminationGracePeriodSeconds: 1
+          containers: [{name: app, image: "apache/kafka:4.4.0", imagePullPolicy: Never, command: ["sleep", "infinity"]}]
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata: {name: conta-tudo}
+    spec:
+      scaleTargetRef: {name: conta-tudo}
+      pollingInterval: 5
+      cooldownPeriod: 10
+      triggers:
+        - type: kafka
+          metadata: {bootstrapServers: "broker-1:9092", consumerGroup: travado, topic: pedidos-travados, lagThreshold: "10", excludePersistentLag: "false"}
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    metadata: {name: ignora-persistente}
+    spec:
+      scaleTargetRef: {name: ignora-persistente}
+      pollingInterval: 5
+      cooldownPeriod: 10
+      triggers:
+        - type: kafka
+          metadata: {bootstrapServers: "broker-1:9092", consumerGroup: travado, topic: pedidos-travados, lagThreshold: "10", excludePersistentLag: "true"}

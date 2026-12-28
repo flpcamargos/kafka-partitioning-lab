@@ -5,7 +5,7 @@
 . "$(dirname "$0")/lib.sh"
 case "${1:-}" in
   up) dc up -d --wait ;;
-  down) dc --profile demo --profile keda down -v ;;
-  reset) dc --profile demo --profile keda down -v && dc up -d --wait ;;
+  down) dc --profile demo --profile cdc --profile keda down -v ;;
+  reset) dc --profile demo --profile cdc --profile keda down -v && dc up -d --wait ;;
   *) echo "uso: $0 up | down | reset" >&2; exit 1 ;;
 esac
