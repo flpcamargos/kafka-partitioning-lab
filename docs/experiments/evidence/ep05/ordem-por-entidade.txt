@@ -1,5 +1,14 @@
-# ep05/ordem-por-entidade, 2026-12-28T04:46:07-03:00, apache/kafka:4.4.0
-sem chave (round robin): 20 de 20 ordens com DONE terminando antes do OPEN
-  ordem 1 terminou assim: [1:DONE, 1:PROCESSING, 1:OPEN]
-chave = id da ordem: 0 de 20 ordens com DONE terminando antes do OPEN
+# ep05/ordem-por-entidade, 2026-12-28T10:29:31-03:00, apache/kafka:4.4.0
+20 ordens, 4 partições, uma thread por partição; OPEN leva 60 ms, os outros 10 ms
+rodada 1, sem chave (round robin): 10 de 20 ordens com DONE terminando antes do OPEN
+  ordem 1 terminou assim: [1:DONE, 1:OPEN, 1:PROCESSING]
+rodada 1, chave = id da ordem: 0 de 20 ordens com DONE terminando antes do OPEN
+  ordem 1 terminou assim: [1:OPEN, 1:PROCESSING, 1:DONE]
+rodada 2, sem chave (round robin): 15 de 20 ordens com DONE terminando antes do OPEN
+  ordem 1 terminou assim: [1:DONE, 1:OPEN, 1:PROCESSING]
+rodada 2, chave = id da ordem: 0 de 20 ordens com DONE terminando antes do OPEN
+  ordem 1 terminou assim: [1:OPEN, 1:PROCESSING, 1:DONE]
+rodada 3, sem chave (round robin): 14 de 20 ordens com DONE terminando antes do OPEN
+  ordem 1 terminou assim: [1:DONE, 1:OPEN, 1:PROCESSING]
+rodada 3, chave = id da ordem: 0 de 20 ordens com DONE terminando antes do OPEN
   ordem 1 terminou assim: [1:OPEN, 1:PROCESSING, 1:DONE]

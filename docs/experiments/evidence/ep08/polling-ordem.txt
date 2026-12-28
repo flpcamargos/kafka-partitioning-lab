@@ -1,4 +1,4 @@
-# ep08/polling-ordem, 2026-12-28T04:46:13-03:00, apache/kafka:4.4.0
+# ep08/polling-ordem, 2026-12-28T10:29:25-03:00, apache/kafka:4.4.0
 A inseriu primeiro e ainda não commitou; B inseriu depois e commitou
 1a consulta (seq > 0): [2:B]
 A commitou. 2a consulta (seq > 2): []

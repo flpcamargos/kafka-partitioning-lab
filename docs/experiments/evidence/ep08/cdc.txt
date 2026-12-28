@@ -1,4 +1,4 @@
-# ep08/cdc, 2026-12-28 04:07:46 -0300, apache/kafka:4.4.0
+# ep08/cdc, 2026-12-28 10:03:36 -0300, apache/kafka:4.4.0
 
 ## Sobe Postgres (wal_level=logical) e Kafka Connect com Debezium
    OK      wal_level: logical
@@ -91,9 +91,49 @@ COMMIT
 
 $ docker start kafka-series-connect-1
 kafka-series-connect-1
-   p-3 publicado 9 s depois do start (inclui subir o Connect)
+   rodada 1: p-3 publicado 9 s depois do start (inclui subir o Connect)
 
-$ bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic outbox.event.pedido --from-beginning --timeout-ms 5000 --formatter-property print.partition=true --formatter-property print.headers=true --formatter-property print.key=true 2>/dev/null | grep p-3
+$ docker stop kafka-series-connect-1
+kafka-series-connect-1
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-4', 50) ON CONFLICT (id) DO UPDATE SET valor = 50;
+INSERT INTO outbox VALUES ('55555555-5555-5555-5555-555555555555', 'pedido', 'p-4', 'PedidoCriado', '{"pedido": "p-4", "valor": 50}');
+DELETE FROM outbox WHERE id = '55555555-5555-5555-5555-555555555555';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+   OK      eventos no tópico com o relay parado: 4
+
+$ docker start kafka-series-connect-1
+kafka-series-connect-1
+   rodada 2: p-4 publicado 7 s depois do start (inclui subir o Connect)
+
+$ docker stop kafka-series-connect-1
+kafka-series-connect-1
+
+loja=# BEGIN;
+INSERT INTO pedidos VALUES ('p-5', 50) ON CONFLICT (id) DO UPDATE SET valor = 50;
+INSERT INTO outbox VALUES ('66666666-6666-6666-6666-666666666666', 'pedido', 'p-5', 'PedidoCriado', '{"pedido": "p-5", "valor": 50}');
+DELETE FROM outbox WHERE id = '66666666-6666-6666-6666-666666666666';
+COMMIT;
+BEGIN
+INSERT 0 1
+INSERT 0 1
+DELETE 1
+COMMIT
+   OK      eventos no tópico com o relay parado: 5
+
+$ docker start kafka-series-connect-1
+kafka-series-connect-1
+   rodada 3: p-5 publicado 7 s depois do start (inclui subir o Connect)
+
+$ bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic outbox.event.pedido --from-beginning --timeout-ms 5000 --formatter-property print.partition=true --formatter-property print.headers=true --formatter-property print.key=true 2>/dev/null | grep -E 'p-[345]'
+Partition:2	id:66666666-6666-6666-6666-666666666666	p-5	{"pedido": "p-5", "valor": 50}
 Partition:1	id:44444444-4444-4444-4444-444444444444	p-3	{"pedido": "p-3", "valor": 50}
+Partition:1	id:55555555-5555-5555-5555-555555555555	p-4	{"pedido": "p-4", "valor": 50}
 
 RESULTADO: todas as conferências passaram

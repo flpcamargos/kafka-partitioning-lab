@@ -1,4 +1,4 @@
-# ep06/transacao-abortada, 2026-12-28T04:46:22-03:00, apache/kafka:4.4.0
+# ep06/transacao-abortada, 2026-12-28T10:29:56-03:00, apache/kafka:4.4.0
 duas transações em 3 partições: a primeira abortada, a segunda confirmada
-read_uncommitted (padrão): [abortada-p1, confirmada-p1, abortada-p0, confirmada-p0, abortada-p2, confirmada-p2]
-read_committed:            [confirmada-p1, confirmada-p0, confirmada-p2]
+read_uncommitted (padrão): [abortada-p0, confirmada-p0, abortada-p1, confirmada-p1, abortada-p2, confirmada-p2]
+read_committed:            [confirmada-p0, confirmada-p1, confirmada-p2]

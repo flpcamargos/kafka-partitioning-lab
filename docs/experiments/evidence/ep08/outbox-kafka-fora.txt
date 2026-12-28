@@ -1,4 +1,4 @@
-# ep08/outbox-kafka-fora, 2026-12-28T04:46:13-03:00, apache/kafka:4.4.0
+# ep08/outbox-kafka-fora, 2026-12-28T10:29:25-03:00, apache/kafka:4.4.0
 Kafka pausado: pedido p-1 gravado, outbox pendente: [p-1]
 relay com o Kafka fora: TimeoutException
 Kafka de volta, relay rodou: pendentes [], no tópico [100]

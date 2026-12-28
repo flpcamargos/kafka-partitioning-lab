@@ -1,4 +1,4 @@
-# ep06/ordem-do-commit, 2026-12-28T04:46:21-03:00, apache/kafka:4.4.0
+# ep06/ordem-do-commit, 2026-12-28T10:29:56-03:00, apache/kafka:4.4.0
 5 mensagens, uma por poll; o consumidor cai no meio da m3 e outro assume
 salvar e depois processar (at-most-once):  processadas [m1, m2, m4, m5]
 processar e depois salvar (at-least-once): processadas [m1, m2, m3, m3, m4, m5]

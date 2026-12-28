@@ -174,10 +174,14 @@ kafka-partitioning-lab/
 ├── load-producer/    # CLI (componente load): recria os tópicos e publica a carga contínua em todos, por taxa e duração
 ├── consumer/         # componentes serviceorder (um @KafkaListener por cenário, que sobe parado; processors, métricas, latência)
 │                     #   e experiment (POST /experiment/start, status, monitor de lag); um usa o outro só pelo api/
+├── series-lab/       # experimentos da série Kafka: testes de componente com Kafka 4.4 e a app Spring do ep. 7
 ├── observability/    # Prometheus e Grafana
 ├── scripts/          # run-scenario.sh (uma rodada de ponta a ponta), Comparativo.java (tabela e GIF) e os testes deles
+│                     #   series/: as demos de terminal da série Kafka
 ├── specs/            # specs e tasks de cada mudança (Spec-Driven Development, ver AGENTS.md)
 ├── docs/             # resultados de cada rodada, CSV consolidado, evidências de log, linha do tempo
+│                     #   experiments/: relatórios e evidências da série Kafka
+├── compose.cluster.yaml # cluster da série Kafka: 3 brokers e 3 controllers
 └── compose.yaml      # Kafka, Prometheus, Grafana
 ```
 
@@ -267,7 +271,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-se
 ./gradlew check           # todas as suítes de todos os módulos
 ./gradlew test            # só os unitários (src/test): sem Spring nem Docker
 ./gradlew testIntegration # integração (src/test-integration): endpoints com @WebMvcTest, sem Kafka nem Docker
-./gradlew testComponent   # componente (src/test-component): os quatro cenários ponta a ponta com Kafka no Testcontainers, nos dois protocolos
+./gradlew testComponent   # componente (src/test-component): os quatro cenários ponta a ponta com Kafka no Testcontainers, nos dois protocolos, e os experimentos da série
 
 bash scripts/scenario-functions-test.sh   # funções do run-scenario.sh
 bash scripts/comparativo-test.sh          # Comparativo.java sobre a pasta de exemplo em scripts/testdata

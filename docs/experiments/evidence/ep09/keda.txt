@@ -1,4 +1,4 @@
-# ep09/keda, 2026-12-28 04:26:58 -0300, apache/kafka:4.4.0
+# ep09/keda, 2026-12-28 10:25:54 -0300, apache/kafka:4.4.0
 
 ## Sobe o k3s e instala o KEDA 2.21.0
    k3s com KEDA 2.21.0 já no ar
@@ -34,8 +34,8 @@ scaledobject.keda.sh/ignora-persistente created
 
 $ kubectl get hpa
 NAME                          REFERENCE                       TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
-keda-hpa-conta-tudo           Deployment/conta-tudo           10/10 (avg)   1         100       3          64s
-keda-hpa-ignora-persistente   Deployment/ignora-persistente   0/10 (avg)    1         100       1          64s
+keda-hpa-conta-tudo           Deployment/conta-tudo           10/10 (avg)   1         100       3          63s
+keda-hpa-ignora-persistente   Deployment/ignora-persistente   0/10 (avg)    1         100       1          63s
    OK      excludePersistentLag=false (padrão): uma réplica por partição travada: 3
    OK      excludePersistentLag=true: a lag travada não escala, mas mantém 1 réplica ativa: 1
 

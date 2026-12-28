@@ -1,4 +1,5 @@
-# ep01/produtor-nao-espera, 2026-12-28T04:45:56-03:00, apache/kafka:4.4.0
-200 eventos; o consumidor leva 20 ms em cada um
-o produtor terminou em 180 ms, com lag de 200 no consumidor
-o consumidor terminou em 4445 ms
+# ep01/produtor-nao-espera, 2026-12-28T11:46:13-03:00, apache/kafka:4.4.0
+200 eventos, um envio confirmado por vez; o consumidor lê ao mesmo tempo e leva pelo menos 40 ms em cada um
+rodada 1: produtor sozinho 1882 ms; com o consumidor lento 1558 ms, e nesse tempo ele processou 37 e deixou 163 na fila; o consumidor terminou em 8219 ms
+rodada 2: produtor sozinho 1462 ms; com o consumidor lento 1380 ms, e nesse tempo ele processou 33 e deixou 167 na fila; o consumidor terminou em 8177 ms
+rodada 3: produtor sozinho 1323 ms; com o consumidor lento 1284 ms, e nesse tempo ele processou 31 e deixou 169 na fila; o consumidor terminou em 8141 ms

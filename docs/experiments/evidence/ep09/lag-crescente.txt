@@ -1,9 +1,9 @@
-# ep09/lag-crescente, 2026-12-28T04:46:47-03:00, apache/kafka:4.4.0
+# ep09/lag-crescente, 2026-12-28T10:30:46-03:00, apache/kafka:4.4.0
 1 partição(ões), atraso inicial 0, produtor 40/s, cada consumidor até 20/s
 t+ 1s  total   21  por partição {0=21}
 t+ 2s  total   42  por partição {0=42}
 t+ 3s  total   62  por partição {0=62}
-t+ 4s  total   83  por partição {0=83}
+t+ 4s  total   82  por partição {0=82}
 t+ 5s  total  103  por partição {0=103}
 t+ 6s  total  123  por partição {0=123}
 t+ 7s  total  144  por partição {0=144}

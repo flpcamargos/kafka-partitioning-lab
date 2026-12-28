@@ -154,6 +154,10 @@ Round-robin won here because the events are independent: any thread can process 
 
 In short: round-robin for independent events, where only latency matters; a key with the entity id when per-entity order is a requirement.
 
+## Kafka series experiments
+
+The project also holds the experiments that validate the 9 episodes of the Kafka series, with a 3-broker cluster on Kafka 4.4, retry topics, Outbox with CDC, KEDA and lag reading. They live in the `series-lab` module and in `scripts/series/`, apart from this benchmark. Start with [`docs/experiments/README.md`](docs/experiments/README.md) (in Portuguese).
+
 ## Stack
 
 - Java 25, Spring Boot 4.1, Spring Kafka 4.1
@@ -172,10 +176,14 @@ kafka-partitioning-lab/
 ├── load-producer/    # CLI (load component): recreates the topics and publishes the continuous load to all of them, by rate and duration
 ├── consumer/         # serviceorder components (one @KafkaListener per scenario, started stopped; processors, metrics, latency)
 │                     #   and experiment (POST /experiment/start, status, lag monitor); one uses the other only through api/
+├── series-lab/       # Kafka series experiments: component tests on Kafka 4.4 and the Spring app of episode 7
 ├── observability/    # Prometheus and Grafana
 ├── scripts/          # run-scenario.sh (one end-to-end run), Comparativo.java (table and GIF) and their tests
+│                     #   series/: the terminal demos of the Kafka series
 ├── specs/            # specs and tasks for each change (Spec-Driven Development, see AGENTS.md)
 ├── docs/             # results of each run, consolidated CSV, log evidence, timeline
+│                     #   experiments/: reports and evidence of the Kafka series (in Portuguese)
+├── compose.cluster.yaml # Kafka series cluster: 3 brokers and 3 controllers
 └── compose.yaml      # Kafka, Prometheus, Grafana
 ```
 
@@ -265,7 +273,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-se
 ./gradlew check           # every suite of every module
 ./gradlew test            # unit tests only (src/test): no Spring, no Docker
 ./gradlew testIntegration # integration (src/test-integration): endpoints with @WebMvcTest, no Kafka, no Docker
-./gradlew testComponent   # component (src/test-component): the four scenarios end to end with Kafka in Testcontainers, under both protocols
+./gradlew testComponent   # component (src/test-component): the four scenarios end to end with Kafka in Testcontainers, under both protocols, and the series experiments
 
 bash scripts/scenario-functions-test.sh   # run-scenario.sh functions
 bash scripts/comparativo-test.sh          # Comparativo.java over the example folder in scripts/testdata

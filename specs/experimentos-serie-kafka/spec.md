@@ -4,7 +4,7 @@
 
 Validar com Kafka real as demos e as afirmações técnicas dos 9 roteiros da série sobre Apache Kafka, e guardar a evidência de cada uma para a gravação. A matriz completa, com fala, hipótese e resultado, fica em `docs/experiments/matriz.md`.
 
-Aprovação: o pedido do Felipe de 28 dez. 2026 autoriza criar as branches, os commits, o código e a documentação sem parar na proposta. Push e merge continuam fora.
+Aprovação: spec aprovada por Felipe Camargos em 27 dez. 2026. A aprovação foi registrada neste arquivo em 28 dez. 2026, a pedido dele. Ela autoriza criar as branches, os commits, o código e a documentação. O push das branches foi autorizado depois. O merge depende de uma autorização à parte.
 
 ## Regras
 
@@ -33,11 +33,13 @@ Aprovação: o pedido do Felipe de 28 dez. 2026 autoriza criar as branches, os c
 
 - CA1. `./gradlew check` continua passando, com as suítes que já existiam.
 - CA2. Toda demo explícita dos roteiros tem um script ou teste que a executa, ou um registro do motivo de não ter rodado.
-- CA3. Cada episódio tem um relatório com os itens da etapa 6 do pedido.
+- CA3. Cada episódio tem um relatório com: conceito e trecho do roteiro, objetivo e hipótese, topologia, pré-requisitos e comandos, configuração e dados, esperado e observado, evidências, explicação, sequência de gravação, ajustes sugeridos, e limitações e limpeza.
 - CA4. As divergências entre roteiro e observação estão listadas, com sugestão de texto.
+- CA5. Uma demo ou um teste que falha não substitui a evidência versionada.
+- CA6. O `README.md`, o `README.en.md` e o `CODING_STANDARDS.md` descrevem o módulo novo.
 
 ## Fora de escopo
 
 - Mudar os roteiros no Google Drive.
-- Push, merge e publicação.
+- Merge na `main` e publicação dos vídeos.
 - Benchmark absoluto de Kafka.

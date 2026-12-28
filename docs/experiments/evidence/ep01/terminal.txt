@@ -1,4 +1,4 @@
-# ep01/terminal, 2026-12-28 03:55:30 -0300, apache/kafka:4.4.0
+# ep01/terminal, 2026-12-28 09:54:47 -0300, apache/kafka:4.4.0
 
 ## Falas 16: cria o tópico e grava 5 eventos de Pix recebido
 

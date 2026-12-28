@@ -1,44 +1,44 @@
-# ep02/terminal, 2026-12-28 04:11:06 -0300, apache/kafka:4.4.0
+# ep02/terminal, 2026-12-28 09:50:23 -0300, apache/kafka:4.4.0
 
 ## Fala 11: três controllers, um deles ativo
 
 $ bin/kafka-metadata-quorum.sh --bootstrap-server localhost:9092 describe --replication | cut -f1,3,7
 NodeId	LogEndOffset	Status  
-102   	886         	Leader  
-101   	886         	Follower
-103   	886         	Follower
-2     	886         	Observer
-1     	886         	Observer
-3     	886         	Observer
+103   	30          	Leader  
+101   	30          	Follower
+102   	30          	Follower
+3     	30          	Observer
+2     	30          	Observer
+1     	30          	Observer
 
 ## Falas 13 e 14: 3 partições com fator de replicação 3
 SERVICE        STATUS
-broker-1       Up 3 minutes (healthy)
-broker-2       Up 39 seconds (healthy)
-broker-3       Up 39 seconds (healthy)
-controller-1   Up 3 minutes (healthy)
-controller-2   Up 3 minutes (healthy)
-controller-3   Up 3 minutes (healthy)
+broker-1       Up 11 seconds (healthy)
+broker-2       Up 11 seconds (healthy)
+broker-3       Up 11 seconds (healthy)
+controller-1   Up 11 seconds (healthy)
+controller-2   Up 11 seconds (healthy)
+controller-3   Up 11 seconds (healthy)
 
 $ bin/kafka-topics.sh --create --topic pagamentos --partitions 3 --replication-factor 3  --bootstrap-server localhost:9092
 Created topic pagamentos.
 
 $ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
-Topic: pagamentos	TopicId: 4NFWBON7RA643EkXbg77sg	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
 	Topic: pagamentos	Partition: 0	Leader: 3	Replicas: 3,1,2	Isr: 3,1,2	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 2,3,1	Elr: 	LastKnownElr: 
-   brokers diferentes liderando as 3 partições: 3
+   OK      brokers diferentes liderando as 3 partições: 3
    OK      réplicas no ISR da partição 0: 3
 
 ## Fala 15: derruba o líder da partição 0 com docker stop (parada graciosa)
 
 $ docker stop kafka-series-broker-3-1
 kafka-series-broker-3-1
-   o líder era o broker 3, e agora é o 1; a troca apareceu 2019 ms depois do docker stop
+   o líder era o broker 3, e agora é o 1; a troca apareceu 2018 ms depois do docker stop
 
 $ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
-Topic: pagamentos	TopicId: 4NFWBON7RA643EkXbg77sg	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
 	Topic: pagamentos	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1,2	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 2,1	Elr: 	LastKnownElr: 
@@ -48,30 +48,34 @@ Topic: pagamentos	TopicId: 4NFWBON7RA643EkXbg77sg	PartitionCount: 3	ReplicationF
 
 $ docker start kafka-series-broker-3-1
 kafka-series-broker-3-1
-   voltou ao ISR 4688 ms depois do docker start
+   voltou ao ISR 4359 ms depois do docker start
 
 $ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
-Topic: pagamentos	TopicId: 4NFWBON7RA643EkXbg77sg	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
 	Topic: pagamentos	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1,2,3	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 1,2,3	Elr: 	LastKnownElr: 
    OK      o líder ainda não é a réplica preferida: sim
 
 $ bin/kafka-leader-election.sh --bootstrap-server localhost:9092 --election-type preferred --all-topic-partitions | cut -c1-200
-Successfully completed leader election (PREFERRED) for partitions __consumer_offsets-13, __share_group_state-11, __consumer_offsets-9, __consumer_offsets-42, __consumer_offsets-21, outbox.event.pedido
+Successfully completed leader election (PREFERRED) for partitions pagamentos-0
 
 $ bin/kafka-topics.sh --describe --topic pagamentos --bootstrap-server localhost:9092
-Topic: pagamentos	TopicId: 4NFWBON7RA643EkXbg77sg	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
+Topic: pagamentos	TopicId: fmu0n9pcQVCXXu2tNO1eyQ	PartitionCount: 3	ReplicationFactor: 3	Configs: min.insync.replicas=1
 	Topic: pagamentos	Partition: 0	Leader: 3	Replicas: 3,1,2	Isr: 1,2,3	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 1	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3	Elr: 	LastKnownElr: 
 	Topic: pagamentos	Partition: 2	Leader: 2	Replicas: 2,3,1	Isr: 1,2,3	Elr: 	LastKnownElr: 
    OK      a liderança voltou para a réplica preferida: 3
 
+## Falas 15 e 16, de novo: mais 2 rodadas da parada graciosa
+   rodada 2: líder 3 -> 1 em 2171 ms; de volta ao ISR em 9533 ms
+   rodada 3: líder 1 -> 3 em 1921 ms; de volta ao ISR em 10503 ms
+
 ## Falas 7 e 15, variação: queda brusca com docker kill, 3 rodadas
    sem a parada graciosa, o controller espera o broker.session.timeout.ms (9 s) antes de trocar o líder
-   rodada 1: líder 3 -> 1 em 10096 ms; de volta ao ISR em 4803 ms
-   rodada 2: líder 1 -> 3 em 9610 ms; de volta ao ISR em 4457 ms
-   rodada 3: líder 3 -> 1 em 10446 ms; de volta ao ISR em 4718 ms
+   rodada 1: líder 3 -> 1 em 10190 ms; de volta ao ISR em 4455 ms
+   rodada 2: líder 1 -> 3 em 11566 ms; de volta ao ISR em 4309 ms
+   rodada 3: líder 3 -> 1 em 8291 ms; de volta ao ISR em 4428 ms
 
 ## Fala 17: os padrões do broker
 
@@ -101,8 +105,8 @@ $ docker stop kafka-series-broker-3-1
 kafka-series-broker-3-1
 
 $ bin/kafka-topics.sh --describe --topic pedidos-min2 --bootstrap-server localhost:9092
-Topic: pedidos-min2	TopicId: 2VLefMlwTaWfwe4j4WzIKQ	PartitionCount: 1	ReplicationFactor: 3	Configs: min.insync.replicas=2
-	Topic: pedidos-min2	Partition: 0	Leader: 1	Replicas: 1,2,3	Isr: 1	Elr: 3	LastKnownElr: 
+Topic: pedidos-min2	TopicId: lMnEgSq8R0mROAe7NWH4Uw	PartitionCount: 1	ReplicationFactor: 3	Configs: min.insync.replicas=2
+	Topic: pedidos-min2	Partition: 0	Leader: 1	Replicas: 3,1,2	Isr: 1	Elr: 3	LastKnownElr: 
    acks=all com min.insync.replicas=2 e só uma réplica viva:
 
 $ echo 'recusada' | bin/kafka-console-producer.sh --topic pedidos-min2 --bootstrap-server localhost:9092 --command-property acks=all --command-property enable.idempotence=false --command-property request.timeout.ms=1500 --command-property delivery.timeout.ms=4000 --command-property linger.ms=0 2>&1 | grep -oE 'ERROR.*|[A-Za-z.]*Exception.*' | cut -c1-170 | sort | uniq -c
@@ -150,7 +154,7 @@ $ docker start kafka-series-broker-3-1
 kafka-series-broker-3-1
 
 $ bin/kafka-topics.sh --describe --topic contas --bootstrap-server localhost:9092
-Topic: contas	TopicId: BTo4CGCgSFO_kq6UM6iZAw	PartitionCount: 1	ReplicationFactor: 2	Configs: min.insync.replicas=1
+Topic: contas	TopicId: qyrzalHlSxGOMPgBd5QX6w	PartitionCount: 1	ReplicationFactor: 2	Configs: min.insync.replicas=1
 	Topic: contas	Partition: 0	Leader: none	Replicas: 2,3	Isr: 	Elr: 2	LastKnownElr: 2
    OK      o Kafka prefere ficar sem líder a eleger a réplica atrasada: none
 

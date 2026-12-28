@@ -13,7 +13,7 @@ Validação, com Kafka real, das demos e das afirmações técnicas dos 9 roteir
 | 3 | [Offsets e consumer groups](ep03.md) | `ep03-grupos.sh` | `Ep03ConsumerGroupTest` |
 | 4 | [Partições e escala, com KEDA](ep04.md) | `ep04-escala.sh`, `ep04-keda.sh` | `Ep04ScalingTest` |
 | 5 | [Particionamento e ordem](ep05.md) | benchmark da POC | `Ep05PartitioningTest` |
-| 6 | [Garantias de entrega](ep06.md) | `ep06-duplicatas.sh` | `Ep06DeliveryGuaranteesTest` |
+| 6 | [Garantias de entrega](ep06.md) | `ep06-duplicatas.sh`, `ep06-duplicatas.sh original` | `Ep06DeliveryGuaranteesTest` |
 | 7 | [Retry topics e DLQ](ep07.md) | `ep07-retry.sh` | `Ep07RetryTest` |
 | 8 | [Outbox com Kafka](ep08.md) | `ep08-cdc.sh` | `Ep08OutboxTest` |
 | 9 | [Observabilidade e lag](ep09.md) | `ep09-metricas.sh`, `ep09-keda.sh` | `Ep09LagTest` |
@@ -57,13 +57,14 @@ docker compose -f compose.cluster.yaml exec -w /opt/kafka broker-1 bash
 
 ## Como o cluster é montado
 
-`compose.cluster.yaml` sobe 3 brokers (ids 1 a 3) e 3 controllers (ids 101 a 103). Os controllers são separados para dar para derrubar 2 brokers sem perder o quórum de metadados. O projeto se chama `kafka-series` e usa as portas 29092 a 29094, então não conflita com a POC, que usa a 9092.
+`compose.cluster.yaml` sobe 3 brokers (ids 1 a 3) e 3 controllers (ids 101 a 103). Os controllers são separados para dar para derrubar 2 brokers sem perder o quórum de metadados. O projeto se chama `kafka-series` e usa as portas 29092 a 29094, só em `127.0.0.1`, porque não há autenticação. Não conflita com a POC, que usa a 9092.
 
 Diferenças em relação aos padrões do Kafka: `group.initial.rebalance.delay.ms=0`, para o grupo formar na hora, e fator 3 nos tópicos internos. Os padrões que os roteiros citam não foram mexidos.
 
 ## Regras seguidas
 
-- Cada script e cada teste confere o resultado e sai com erro se ele não for o registrado.
+- Cada script e cada teste confere o resultado e sai com erro se ele não for o registrado. Uma demo que falha não substitui a evidência guardada: a saída fica em `series-lab/build/demo-evidence/`. O `collect-evidence.sh` também recusa uma execução de testes com falha. A pasta de evidência dos testes é esvaziada a cada execução, então ele nunca copia sobra de outra.
+- Medição de tempo roda pelo menos três vezes; a demo do KEDA, os drenos e o benchmark da POC, duas. As tabelas mostram todas as rodadas.
 - Esperas usam condição com timeout. Pausa fixa só quando o tempo é a variável, como o broker congelado por 5 s.
 - Tempo medido aqui vale para comparar cenários nesta máquina, não como desempenho do Kafka.
 - Teste funcional (`series-lab`) e benchmark (`scripts/run-scenario.sh`) ficam separados.

@@ -1,10 +1,11 @@
-# ep05/kafka-9965, 2026-12-28T04:46:12-03:00, apache/kafka:4.4.0
+# ep05/kafka-9965, 2026-12-28T10:29:41-03:00, apache/kafka:4.4.0
+2 partições, batch.size=1024: máx/média 1,00  [1500, 1500]
 2 partições, linger.ms=5:     máx/média 1,00  [1500, 1500]
 2 partições, linger.ms=0:     máx/média 1,00  [1500, 1500]
-2 partições, batch.size=1024: máx/média 1,00  [1500, 1500]
+3 partições, batch.size=1024: máx/média 1,00  [1000, 1000, 1000]
 3 partições, linger.ms=5:     máx/média 1,00  [1000, 1000, 1000]
 3 partições, linger.ms=0:     máx/média 1,00  [1000, 1000, 1000]
-3 partições, batch.size=1024: máx/média 1,00  [1000, 1000, 1000]
+10 partições, batch.size=1024: máx/média 1,00  
 10 partições, linger.ms=5:     máx/média 1,00  
 10 partições, linger.ms=0:     máx/média 1,00  
-10 partições, batch.size=1024: máx/média 1,00  
+métodos da interface Partitioner no kafka-clients 4.4.0: [close, partition]; o onNewBatch não existe mais

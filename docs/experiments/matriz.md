@@ -10,7 +10,7 @@ Testes: `series-lab/src/test-component/java/com/partitioninglab/series/`. Demos 
 
 | ID | Ep. / fala | Trecho do roteiro | Conceito | Hipótese | Experimento | Métricas | Evidência | Prior. | Situação |
 |---|---|---|---|---|---|---|---|---|---|
-| 1.1 | 1 / 12 | "o produtor nunca precisa esperar o consumidor" | Desacoplamento | A vazão do produtor não muda com um consumidor lento | `Ep01EventLogTest`: produtor e consumidor lento juntos | tempo de cada um, lag | ep01 | Alta | ✅ |
+| 1.1 | 1 / 12 | "o produtor nunca precisa esperar o consumidor" | Desacoplamento | A vazão do produtor não muda com um consumidor lento | `Ep01EventLogTest`: o consumidor lento lê durante o envio, comparado com o produtor sozinho | tempo de cada um, lag | ep01 | Alta | ✅ |
 | 1.2 | 1 / 14, 17 | "ler não apaga nada" | Log e retenção | Dois consumidores leem os mesmos eventos | `ep01-log.sh` | eventos lidos por consumidor, offsets | ep01/terminal | Alta | ✅ |
 | 1.3 | 1 / 14 | "Por padrão, o broker guarda por 168 horas" | Retenção padrão | `log.retention.hours=168` | `ep01-log.sh`: `kafka-configs --all` | valor da configuração | ep01/terminal | Alta | ✅ |
 | 1.4 | 1 / 15 | "quem apaga o evento é a retenção" | Retenção por tempo | Com `retention.ms` curto, o início do log avança sem ninguém ler | `Ep01EventLogTest` | tempo até apagar, offset inicial | ep01 | Alta | ✅ |
@@ -34,15 +34,15 @@ Testes: `series-lab/src/test-component/java/com/partitioninglab/series/`. Demos 
 | 4.2 | 4 / 6 | "no máximo duas mensagens por segundo" | Capacidade | 500 ms por mensagem dão no máximo 2/s | `ep04-escala.sh` | mensagens/s com 1 instância | ep04/terminal | Alta | ✅ |
 | 4.3 | 4 / 8 | "o mapeamento de chave para partição muda" | Aumento de partições | Parte das chaves muda, e o dado antigo fica | `Ep04ScalingTest` | chaves movidas | ep04 | Alta | ⚠️ |
 | 4.4 | 4 / 10 a 14, 16 | "o KEDA não sobe mais réplicas do que o número de partições" | KEDA | 0 → 6 → 0 com máximo 10; com `allowIdleConsumers`, 10 | `ep04-keda.sh` | réplicas, lag | ep04/keda | Média | ✅ |
-| 4.5 | 4 / 17, 18 | "o número de consumidores pode passar o de partições" | Share groups | 5 consumidores em 2 partições, todos recebem; reentrega fora de ordem | `Ep04ScalingTest` | registros por consumidor, ordem | ep04 | Média | ✅ |
+| 4.5 | 4 / 17, 18 | "o número de consumidores pode passar o de partições" | Share groups | 5 consumidores em 2 partições, todos recebem; offsets maiores terminam antes da reentrega | `Ep04ScalingTest` | registros por consumidor, ordem | ep04 | Média | ✅ |
 | 5.1 | 5 / 3 a 5, 11 | sticky, round robin e batch de 1 KB | Particionadores | RR uniforme; sticky em rajadas, que encolhem com o lote | `Ep05PartitioningTest` | partições usadas, fator máx/média, maior sequência | ep05 | Alta | ✅ |
 | 5.2 | 5 / 9 a 13 | P99 509 ms, 128 s, 9,7 s e 1.228,8 s | Cauda | A ordem e a grandeza se repetem | benchmark da POC, rodada nova de 10 min | P50, P95, P99, fila, tempo de cauda | [comparativo](../results/serie-kafka-repeticao-continuo/100-uniform/comparativo.md) | Alta | ✅ |
 | 5.3 | 5 / 14, 15 | "a conclusão pode ser processada antes da abertura" | Ordem por entidade | Sem chave inverte; com a chave do pedido, não | `Ep05PartitioningTest` | pedidos com DONE antes de OPEN | ep05 | Alta | ✅ |
 | 5.4 | 5 / 17 | "removidas no Kafka 4.0" | Classes removidas | Não existem no cliente 4.4 | `Ep05PartitioningTest` | classe ausente | ep05 | Baixa | ✅ |
-| 5.5 | 5 / 18 | KAFKA-9965 "segue sem correção" | RoundRobinPartitioner | Tenta reproduzir no 4.4 | `Ep05PartitioningTest`, 9 combinações | fator máx/média | ep05 | Média | ✅ não reproduziu |
-| 6.1 | 6 / 13 e receita | "conto quantas mensagens chegaram repetidas" | Duplicata no retry | A receita gera duplicatas | `ep06-duplicatas.sh`, 5 rodadas | repetidas, faltantes | ep06/receita-original, ep06/duplicatas | Alta | ⚠️ |
+| 5.5 | 5 / 18 | KAFKA-9965 "segue sem correção" | RoundRobinPartitioner | Tenta reproduzir no 4.4 | `Ep05PartitioningTest`, 9 combinações | fator máx/média, métodos do `Partitioner` | ep05 | Média | ⚠️ não reproduziu; o JIRA foi encerrado em 2025 |
+| 6.1 | 6 / 13 e receita | "conto quantas mensagens chegaram repetidas" | Duplicata no retry | A receita gera duplicatas | `ep06-duplicatas.sh original`, 5 rodadas | repetidas, faltantes | ep06/receita-original, ep06/duplicatas | Alta | ⚠️ |
 | 6.2 | 6 / 14 | "a contagem deve dar zero" | Idempotência | Zero repetidas no mesmo teste | `ep06-duplicatas.sh`, 5 rodadas | repetidas | ep06/duplicatas | Alta | ✅ com a receita corrigida |
-| 6.3 | 6 / 6 | "ela é desligada" | Idempotência implícita | Configuração em conflito desliga sem erro | `Ep06DeliveryGuaranteesTest` | configuração efetiva, exceção | ep06 | Alta | ⚠️ |
+| 6.3 | 6 / 6 | "ela é desligada" | Idempotência implícita | Configuração em conflito desliga sem erro, com log em INFO | `Ep06DeliveryGuaranteesTest` | configuração efetiva, log, exceção | ep06 | Alta | ⚠️ |
 | 6.4 | 6 / 8, 11, 16 | "ele lê até mensagem de transação abortada" | Transações | `read_committed` esconde a abortada; leitura parcial é possível | `Ep06DeliveryGuaranteesTest` | mensagens por isolamento | ep06 | Alta | ✅ |
 | 6.5 | 6 / 9, 10 | "ele é recusado" | Zumbis e offsets na transação | O produtor de época menor recebe erro | `Ep06DeliveryGuaranteesTest` | exceção, mensagens visíveis | ep06 | Média | ✅ |
 | 6.6 | 6 / 12 | "salva a posição e depois processa" | Semântica do consumidor | A ordem decide entre perder e repetir | `Ep06DeliveryGuaranteesTest` | mensagens processadas | ep06 | Alta | ✅ |
@@ -50,7 +50,7 @@ Testes: `series-lab/src/test-component/java/com/partitioninglab/series/`. Demos 
 | 7.2 | 7 / 6, 7, 10 | "a ruim desce pelos tópicos de retry e chega no dlt" | @RetryableTopic | Cria os 4 tópicos, e as boas passam | os mesmos | tópicos, mensagens por tópico | ep07 | Alta | ✅ |
 | 7.3 | 7 / 8, 13 | "o atraso é um mínimo" | Espera entre níveis | Ninguém processa antes do horário do header | `Ep07RetryTest` | ms depois do horário marcado | ep07 | Média | ✅ |
 | 7.4 | 7 / 14 | "quais exceções não devem ter retry" | Erro permanente | `exclude` manda direto para a DLT | os mesmos | mensagens nos tópicos de retry | ep07 | Alta | ✅ |
-| 7.5 | 7, topo do doc | "9 tentativas sem espera" | DefaultErrorHandler | 9 novas tentativas, intervalo zero | `Ep07RetryTest` | tentativas, intervalo | ep07 | Média | ✅ |
+| 7.5 | 7, topo do doc | "9 tentativas sem espera" | DefaultErrorHandler | 9 novas tentativas, sem espera | `Ep07RetryTest`, com o handler de verdade | entregas, tempo entre a primeira e a última | ep07 | Média | ⚠️ |
 | 7.6 | 7 / 16 | "precisa ligar a versão 2 dos share groups" | DLQ de share group | Registro rejeitado vai para a DLQ | `Ep07RetryTest` | mensagens na DLQ, headers, `share.version` | ep07 | Média | ⚠️ |
 | 8.1 | 8 / 3 | "o evento se perde [...] algo que não aconteceu" | Dual write | Banco e Kafka discordam nos dois cenários | `Ep08OutboxTest` | linhas e mensagens | ep08 | Alta | ✅ |
 | 8.2 | 8 / 5, 6, 16 | "o relay publica quando o Kafka volta" | Outbox | O evento espera na tabela e sai depois | `Ep08OutboxTest`, Kafka pausado | pendentes, mensagens | ep08 | Alta | ✅ |
@@ -63,7 +63,7 @@ Testes: `series-lab/src/test-component/java/com/partitioninglab/series/`. Demos 
 | 9.3 | 9 / 7, 8 | "alta e estável", "cresce sem parar", "concentrada" | Leitura da lag | Os três desenhos aparecem | `Ep09LagTest` | lag por partição por segundo | ep09 | Alta | ✅ |
 | 9.4 | 9 / 9 a 12 | 2.972, 5 mil, 400, 27 mil, 1 s e 1.439 s | Lag na POC | A grandeza se repete | benchmark da POC, rodada nova | fila, tempo para zerar | comparativo do 5.2 | Alta | ✅ |
 | 9.5 | 9 / 13 | "não diz quanto tempo de atraso isso representa" | Lag × tempo | Mesma lag, tempos bem diferentes | `Ep09LagTest` | ms para zerar | ep09 | Média | ✅ |
-| 9.6 | 9 / 14 | "ignora a lag das partições cujo offset não andou" | excludePersistentLag | Grupo travado não segura réplica | `ep04-keda.sh` | réplicas | ep04/keda | Média | ⚠️ |
+| 9.6 | 9 / 14 | "ignora a lag das partições cujo offset não andou" | excludePersistentLag | Grupo travado não segura réplica | `ep09-keda.sh` | réplicas | ep09/keda | Média | ⚠️ |
 | 9.7 | 9 / 15 | "métricas de lag para as share partitions" | Lag de share group | A lag aparece no describe | `ep09-metricas.sh` | coluna LAG | ep09/terminal | Média | ✅ |
 
 ## Não executado

@@ -1,5 +1,5 @@
-# ep07/erro-permanente, 2026-12-28T04:46:40-03:00, apache/kafka:4.4.0
-com exclude = IllegalArgumentException, o -5 chegou na DLT em 637 ms
+# ep07/erro-permanente, 2026-12-28T10:30:16-03:00, apache/kafka:4.4.0
+com exclude = IllegalArgumentException, três envios do -5 chegaram na DLT em [639, 513, 512] ms
 pedidos-retry-1000: 0 mensagens
 pedidos-retry-2000: 0 mensagens
 pedidos-retry-4000: 0 mensagens

@@ -1,4 +1,4 @@
-# ep03/terminal, 2026-12-28 03:55:30 -0300, apache/kafka:4.4.0
+# ep03/terminal, 2026-12-28 09:55:35 -0300, apache/kafka:4.4.0
 
 ## Fala 10: 3 partições e 30 eventos sem chave, com seq
 
@@ -6,30 +6,30 @@ $ bin/kafka-topics.sh --create --topic pagamentos-ep3 --partitions 3 --replicati
 Created topic pagamentos-ep3.
 
 $ seq 1 30 | bin/kafka-console-producer.sh --topic pagamentos-ep3 --bootstrap-server localhost:9092
-pagamentos-ep3:0:30
-pagamentos-ep3:1:0
+pagamentos-ep3:0:0
+pagamentos-ep3:1:30
 pagamentos-ep3:2:0
    partições que receberam algum evento: 1 de 3 (sem chave, o sticky manda o lote inteiro para uma partição)
 
 ## Fala 10, variação com chave: os mesmos 30 eventos espalhados por cliente
 
 $ seq 1 30 | awk '{print "cliente-" ($1 % 10) ":" $1}' | bin/kafka-console-producer.sh --topic pagamentos-ep3 --reader-property parse.key=true --reader-property key.separator=: --bootstrap-server localhost:9092
-pagamentos-ep3:0:42
-pagamentos-ep3:1:15
+pagamentos-ep3:0:12
+pagamentos-ep3:1:45
 pagamentos-ep3:2:3
    OK      partições com evento: 3
    OK      total de eventos: 60
 
 ## Fala 3: cada chave fica numa partição só, em ordem
-Partition:0	Offset:30	cliente-3	3
-Partition:0	Offset:34	cliente-3	13
-Partition:0	Offset:38	cliente-3	23
-Partition:1	Offset:1	cliente-2	2
-Partition:1	Offset:2	cliente-4	4
-Partition:1	Offset:6	cliente-2	12
-Partition:1	Offset:7	cliente-4	14
-Partition:1	Offset:11	cliente-2	22
-Partition:1	Offset:12	cliente-4	24
+Partition:1	Offset:31	cliente-2	2
+Partition:1	Offset:32	cliente-4	4
+Partition:1	Offset:36	cliente-2	12
+Partition:1	Offset:37	cliente-4	14
+Partition:1	Offset:41	cliente-2	22
+Partition:1	Offset:42	cliente-4	24
+Partition:0	Offset:0	cliente-3	3
+Partition:0	Offset:4	cliente-3	13
+Partition:0	Offset:8	cliente-3	23
    OK      chaves que aparecem em mais de uma partição: 0
 
 ## Falas 8 e 11: dois grupos leem o mesmo tópico, cada um com o seu offset
@@ -45,8 +45,8 @@ $ bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --gr
 Consumer group 'extrato' has no active members.
 
 GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
-extrato         pagamentos-ep3  0          42              42              0               -               -               -
-extrato         pagamentos-ep3  1          15              25              10              -               -               -
+extrato         pagamentos-ep3  0          12              22              10              -               -               -
+extrato         pagamentos-ep3  1          45              45              0               -               -               -
 extrato         pagamentos-ep3  2          3               3               0               -               -               -
 
 Consumer group 'extrato' has no active members.

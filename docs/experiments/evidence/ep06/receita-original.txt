@@ -1,58 +1,65 @@
-# ep06/duplicatas, 2026-12-28 03:42:49 -0300, apache/kafka:4.4.0
+# ep06/receita-original, 2026-12-28 11:36:09 -0300, apache/kafka:4.4.0
 
-## Configuração do produtor sem idempotência
+## Receita do roteiro, passo 1
 
 $ printf 'enable.idempotence=false\nacks=1\nrequest.timeout.ms=1000\n' | tee /tmp/sem-idempotencia.properties
 enable.idempotence=false
 acks=1
 request.timeout.ms=1000
 
-## Rodada 1: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
-   fala 13: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-1-034249-1 --max-messages 50000 --throughput 5000 --acks 1 --command-config sem-idempotencia.properties
-   fala 14: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-2-034249-1 --max-messages 50000 --throughput 5000
-{"timestamp":1798440189712,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4946.087644673064}
-{"timestamp":1798440189719,"name":"tool_data","sent":50000,"acked":49840,"target_throughput":5000,"avg_throughput":4938.075894184088}
+## Rodada 1: líder broker-3 congelado por 5s, com 200000 mensagens a 5.000/s
+   fala 13: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-1-113609-1 --max-messages 200000 --throughput 5000 --acks 1 --producer.config /tmp/sem-idempotencia.properties
+   fala 14: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic garantias-2-113609-1 --max-messages 200000 --throughput 5000 
+{"timestamp":1798468619023,"name":"tool_data","sent":200000,"acked":199846,"target_throughput":5000,"avg_throughput":4994.40195931424}
+{"timestamp":1798468660956,"name":"tool_data","sent":200000,"acked":200000,"target_throughput":5000,"avg_throughput":4998.8752530680595}
    OK      o líder não mudou: 3
-   acks=1 sem idempotência: 49905 0 95 0    padrões do 4.4: 50000 0 0 0   (total repetidas faltando recuos)
+   OK      os dois tópicos foram lidos: sim
+   sem-idempotencia: 199911 0 89 0    padroes-4.4: 200000 0 0 0   (total repetidas faltando recuos)
 
-## Rodada 2: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
-{"timestamp":1798440231691,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4995.004995004994}
-{"timestamp":1798440231693,"name":"tool_data","sent":50000,"acked":49841,"target_throughput":5000,"avg_throughput":4979.618343490858}
+## Rodada 2: líder broker-3 congelado por 5s, com 200000 mensagens a 5.000/s
+{"timestamp":1798468733364,"name":"tool_data","sent":200000,"acked":199840,"target_throughput":5000,"avg_throughput":4994.751312171957}
+{"timestamp":1798468775339,"name":"tool_data","sent":200000,"acked":200000,"target_throughput":5000,"avg_throughput":4998.750312421895}
    OK      o líder não mudou: 3
-   acks=1 sem idempotência: 49906 0 94 0    padrões do 4.4: 50000 0 0 0   (total repetidas faltando recuos)
+   OK      os dois tópicos foram lidos: sim
+   sem-idempotencia: 199905 0 95 0    padroes-4.4: 200000 0 0 0   (total repetidas faltando recuos)
 
-## Rodada 3: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
-{"timestamp":1798440273876,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4761.4512903533}
-{"timestamp":1798440274011,"name":"tool_data","sent":50000,"acked":49840,"target_throughput":5000,"avg_throughput":4686.853488809479}
+## Rodada 3: líder broker-3 congelado por 5s, com 200000 mensagens a 5.000/s
+{"timestamp":1798468847077,"name":"tool_data","sent":200000,"acked":199845,"target_throughput":5000,"avg_throughput":4995.001124746932}
+{"timestamp":1798468889100,"name":"tool_data","sent":200000,"acked":200000,"target_throughput":5000,"avg_throughput":4998.750312421895}
    OK      o líder não mudou: 3
-   acks=1 sem idempotência: 49905 0 95 0    padrões do 4.4: 50000 0 0 0   (total repetidas faltando recuos)
+   OK      os dois tópicos foram lidos: sim
+   sem-idempotencia: 199905 0 95 0    padroes-4.4: 200000 0 0 0   (total repetidas faltando recuos)
 
-## Rodada 4: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
-{"timestamp":1798440316241,"name":"tool_data","sent":50000,"acked":49840,"target_throughput":5000,"avg_throughput":4976.038338658147}
-{"timestamp":1798440316247,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4991.016170892393}
+## Rodada 4: líder broker-3 congelado por 5s, com 200000 mensagens a 5.000/s
+{"timestamp":1798468962692,"name":"tool_data","sent":200000,"acked":199839,"target_throughput":5000,"avg_throughput":4994.97600479904}
+{"timestamp":1798469004646,"name":"tool_data","sent":200000,"acked":200000,"target_throughput":5000,"avg_throughput":4998.750312421895}
    OK      o líder não mudou: 3
-   acks=1 sem idempotência: 49905 0 95 0    padrões do 4.4: 50000 0 0 0   (total repetidas faltando recuos)
+   OK      os dois tópicos foram lidos: sim
+   sem-idempotencia: 199900 0 100 0    padroes-4.4: 200000 0 0 0   (total repetidas faltando recuos)
 
-## Rodada 5: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s
-{"timestamp":1798440358064,"name":"tool_data","sent":50000,"acked":49845,"target_throughput":5000,"avg_throughput":4976.040730757712}
-{"timestamp":1798440358097,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":4992.511233150274}
+## Rodada 5: líder broker-3 congelado por 5s, com 200000 mensagens a 5.000/s
+{"timestamp":1798469076582,"name":"tool_data","sent":200000,"acked":199840,"target_throughput":5000,"avg_throughput":4994.501649505149}
+{"timestamp":1798469118588,"name":"tool_data","sent":200000,"acked":200000,"target_throughput":5000,"avg_throughput":4998.6253780210445}
    OK      o líder não mudou: 3
-   acks=1 sem idempotência: 49905 0 95 0    padrões do 4.4: 50000 0 0 0   (total repetidas faltando recuos)
+   OK      os dois tópicos foram lidos: sim
+   sem-idempotencia: 199905 0 95 0    padroes-4.4: 200000 0 0 0   (total repetidas faltando recuos)
 
 ## Resumo
-rodada  produtor          total  repetidas  faltando  recuos
-1       sem-idempotencia  49905  0          95        0
-1       padroes-4.4       50000  0          0         0
-2       sem-idempotencia  49906  0          94        0
-2       padroes-4.4       50000  0          0         0
-3       sem-idempotencia  49905  0          95        0
-3       padroes-4.4       50000  0          0         0
-4       sem-idempotencia  49905  0          95        0
-4       padroes-4.4       50000  0          0         0
-5       sem-idempotencia  49905  0          95        0
-5       padroes-4.4       50000  0          0         0
+rodada  produtor          total   repetidas  faltando  recuos
+1       sem-idempotencia  199911  0          89        0
+1       padroes-4.4       200000  0          0         0
+2       sem-idempotencia  199905  0          95        0
+2       padroes-4.4       200000  0          0         0
+3       sem-idempotencia  199905  0          95        0
+3       padroes-4.4       200000  0          0         0
+4       sem-idempotencia  199900  0          100       0
+4       padroes-4.4       200000  0          0         0
+5       sem-idempotencia  199905  0          95        0
+5       padroes-4.4       200000  0          0         0
    recuos: vezes em que o log traz um número menor que o anterior, ou seja, a ordem de envio quebrou
-   OK      repetidas com os padrões do 4.4 em 5 rodadas: 0
-   FALHOU  o produtor sem idempotência repetiu alguma: esperado 'sim', observado 'nao'
+   OK      repetidas do padroes-4.4 em 5 rodadas: 0
+   OK      repetidas sem idempotência em 5 rodadas: 0
+   OK      o produtor sem idempotência perdeu mensagens: sim
+   OK      mensagens faltando do padroes-4.4: 0
 
-RESULTADO: 1 conferência(s) falharam
+RESULTADO: todas as conferências passaram

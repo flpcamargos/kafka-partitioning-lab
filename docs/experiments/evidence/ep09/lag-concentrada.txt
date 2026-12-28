@@ -1,12 +1,12 @@
-# ep09/lag-concentrada, 2026-12-28T04:46:36-03:00, apache/kafka:4.4.0
+# ep09/lag-concentrada, 2026-12-28T10:30:35-03:00, apache/kafka:4.4.0
 4 partição(ões), atraso inicial 0, produtor 40/s, cada consumidor até 20/s
 t+ 1s  total   15  por partição {0=14, 1=0, 2=1, 3=0}
 t+ 2s  total   30  por partição {0=30, 1=0, 2=0, 3=0}
 t+ 3s  total   44  por partição {0=44, 1=0, 2=0, 3=0}
 t+ 4s  total   57  por partição {0=57, 1=0, 2=0, 3=0}
-t+ 5s  total   71  por partição {0=71, 1=0, 2=0, 3=0}
+t+ 5s  total   72  por partição {0=72, 1=0, 2=0, 3=0}
 t+ 6s  total   88  por partição {0=87, 1=1, 2=0, 3=0}
-t+ 7s  total  101  por partição {0=101, 1=0, 2=0, 3=0}
-t+ 8s  total  113  por partição {0=113, 1=0, 2=0, 3=0}
-t+ 9s  total  128  por partição {0=128, 1=0, 2=0, 3=0}
-t+10s  total  141  por partição {0=141, 1=0, 2=0, 3=0}
+t+ 7s  total  100  por partição {0=100, 1=0, 2=0, 3=0}
+t+ 8s  total  112  por partição {0=112, 1=0, 2=0, 3=0}
+t+ 9s  total  127  por partição {0=127, 1=0, 2=0, 3=0}
+t+10s  total  140  por partição {0=140, 1=0, 2=0, 3=0}

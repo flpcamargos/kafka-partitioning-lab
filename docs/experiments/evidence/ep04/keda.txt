@@ -1,10 +1,9 @@
-# ep04/keda, 2026-12-28 04:23:22 -0300, apache/kafka:4.4.0
+# ep04/keda, 2026-12-28 10:20:15 -0300, apache/kafka:4.4.0
 
 ## Sobe o k3s e instala o KEDA 2.21.0
 Waiting for deployment "keda-operator" rollout to finish: 0 of 1 updated replicas are available...
 deployment "keda-operator" successfully rolled out
 deployment "keda-metrics-apiserver" successfully rolled out
-Waiting for deployment "keda-admission" rollout to finish: 0 of 1 updated replicas are available...
 deployment "keda-admission" successfully rolled out
 NOME                     IMAGEM
 keda-admission           ghcr.io/kedacore/keda-admission-webhooks:2.21.0
@@ -23,28 +22,28 @@ scaledobject.keda.sh/extrato created
    OK      réplicas sem lag: 0
 
 $ seq 1 400 | bin/kafka-console-producer.sh --topic pagamentos-keda --bootstrap-server localhost:9092 --command-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner
-   t+  3s  réplicas 1  lag 0
-   t+ 11s  réplicas 1  lag 384
-   t+ 18s  réplicas 4  lag 356
-   t+ 25s  réplicas 4  lag 292
-   t+ 34s  réplicas 6  lag 228
-   t+ 40s  réplicas 6  lag 130
-   t+ 47s  réplicas 6  lag 48
-   t+ 54s  réplicas 6  lag 18
-   t+ 62s  réplicas 6  lag 3
-   t+ 70s  réplicas 6  lag 0
+   t+  2s  réplicas 0  lag 0
+   t+  9s  réplicas 1  lag 396
+   t+ 17s  réplicas 4  lag 359
+   t+ 24s  réplicas 4  lag 298
+   t+ 31s  réplicas 6  lag 237
+   t+ 38s  réplicas 6  lag 157
+   t+ 45s  réplicas 6  lag 73
+   t+ 52s  réplicas 6  lag 30
+   t+ 59s  réplicas 6  lag 5
+   t+ 65s  réplicas 6  lag 0
    OK      o KEDA para no número de partições: 6
 
 $ kubectl get hpa
-NAME               REFERENCE            TARGETS      MINPODS   MAXPODS   REPLICAS   AGE
-keda-hpa-extrato   Deployment/extrato   0/10 (avg)   1         10        6          76s
-   zero réplicas 5 s depois de zerar a lag
+NAME               REFERENCE            TARGETS          MINPODS   MAXPODS   REPLICAS   AGE
+keda-hpa-extrato   Deployment/extrato   3334m/10 (avg)   1         10        6          73s
+   zero réplicas 9 s depois da primeira leitura com lag zero
 
 ## Fala 13: allowIdleConsumers=true deixa passar das partições
 scaledobject.keda.sh/extrato patched
 
 $ seq 1 1200 | bin/kafka-console-producer.sh --topic pagamentos-keda --bootstrap-server localhost:9092 --command-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner
-   partições por membro: 1 1 1 0 0 1 0 1 0 1
+   partições por membro: 0 1 0 0 0 1 1 1 1 1
    OK      réplicas com allowIdleConsumers: 10
    OK      membros sem partição: 4
 
