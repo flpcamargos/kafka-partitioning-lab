@@ -8,4 +8,5 @@ rootProject.name = "kafka-partitioning-lab"
 // event-contract: evento, tópicos e a estratégia de particionamento de cada braço
 // load-producer: gerador de carga (CLI)
 // consumer: listeners dos braços, medição de lag e latência e métricas
-include("event-contract", "load-producer", "consumer")
+// series-lab: experimentos dos episódios da série, com Kafka 4.4
+include("event-contract", "load-producer", "consumer", "series-lab")
