@@ -50,12 +50,15 @@ check "eventos com header id" 3 "$(echo "$OUT" | grep -c 'id:[1-3]\{8\}-')"
 check "partições usadas pelo p-1" 1 "$(echo "$OUT" | awk '/\tp-1\t/ {print $1}' | sort -u | wc -l)"
 
 step "Fala 16: o relay para, o pedido é gravado mesmo assim, e o evento sai quando ele volta"
-host docker stop "$(container connect)"
-order p-3 50 44444444-4444-4444-4444-444444444444 PedidoCriado
-check "eventos no tópico com o relay parado" 3 "$(end_of)"
-host docker start "$(container connect)"
-wait_until 90 "o evento do p-3" end_is 4
-note "p-3 publicado $((WAITED_MS / 1000)) s depois do start (inclui subir o Connect)"
-run "$READ 2>/dev/null | grep p-3"
+for round in 1 2 3; do
+  d=$((round + 3)); PEDIDO="p-$((round + 2))"
+  host docker stop "$(container connect)"
+  order "$PEDIDO" 50 "$(printf "%08d-%04d-%04d-%04d-%012d" 0 0 0 0 0 | tr 0 "$d")" PedidoCriado
+  check "eventos no tópico com o relay parado" $((round + 2)) "$(end_of)"
+  host docker start "$(container connect)"
+  wait_until 90 "o evento do $PEDIDO" end_is $((round + 3))
+  note "rodada $round: $PEDIDO publicado $((WAITED_MS / 1000)) s depois do start (inclui subir o Connect)"
+done
+run "$READ 2>/dev/null | grep -E 'p-[345]'"
 dc --profile cdc rm -sfv postgres connect >/dev/null 2>&1
 finish

@@ -14,7 +14,8 @@ ACC=kafka.controller:type=KafkaController,name=ActiveControllerCount
 broker_table() { # <brokers no ar>
   for b in "$@"; do printf '   %-9s UnderReplicatedPartitions=%-4s UnderMinIsrPartitionCount=%s\n' "$b" "$(jmx "$b" $URP)" "$(jmx "$b" $UMI)"; done
 }
-sum_is_zero() { local s=0 b; for b in broker-1 broker-2 broker-3; do s=$((s + $(jmx "$b" "$1"))); done; [ "$s" = 0 ]; }
+# Broker que não responde ao JMX devolve vazio, e isso não conta como zero
+all_zero() { local m b; for m in "$@"; do for b in broker-1 broker-2 broker-3; do [ "$(jmx "$b" "$m")" = 0 ] || return 1; done; done; }
 positive() { [ "$(jmx "$1" "$2")" -gt 0 ]; }
 DESCRIBE="bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group $GROUP_ID"
 rows() { q "$DESCRIBE 2>/dev/null" | awk -v g=$GROUP_ID '$1 == g'; }
@@ -27,13 +28,13 @@ dc --profile demo up -d --no-deps --force-recreate --scale consumidor=1 consumid
 wait_until 40 "o grupo com offset e lag nas 3 partições" has_lag
 OUT=$(q "$DESCRIBE"); printf '\n$ %s\n%s\n' "$DESCRIBE" "$OUT"
 check "linhas em que LAG = LOG-END - CURRENT" 3 "$(echo "$OUT" | awk -v g=$GROUP_ID '$1 == g && $6 == $5 - $4' | wc -l)"
-dc --profile demo rm -sf consumidor >/dev/null 2>&1
+dc --profile demo rm -sfv consumidor >/dev/null 2>&1
 
 step "Falas 4 e 5: cluster saudável, as duas métricas em zero"
-wait_until 60 "ISR completo em todas as partições" sum_is_zero $URP
+wait_until 60 "ISR completo em todas as partições" all_zero $URP
 printf '\n$ %s\n' "$(jmx_cmd $URP)"
 broker_table broker-1 broker-2 broker-3
-check "soma de UnderMinIsrPartitionCount em zero" sim "$(sum_is_zero $UMI && echo sim || echo nao)"
+check "soma de UnderMinIsrPartitionCount em zero" sim "$(all_zero $UMI && echo sim || echo nao)"
 
 step "Fala 6: ActiveControllerCount, só um nó com 1"
 printf '\n$ %s\n' "$(jmx_cmd $ACC)"
@@ -55,7 +56,7 @@ OUT=$(q "echo com-um | timeout 40 bin/kafka-console-producer.sh --topic $TOPIC -
 echo "$OUT" | cut -c1-230 | tail -4
 check "o produtor com acks=all recebeu NOT_ENOUGH_REPLICAS" sim "$(echo "$OUT" | grep -qiE 'NOT_ENOUGH_REPLICAS|NotEnoughReplicas' && echo sim || echo nao)"
 host docker start "$(container broker-2)" "$(container broker-3)"
-wait_until 90 "as duas métricas de volta a zero" sum_is_zero $URP
+wait_until 90 "as duas métricas de volta a zero" all_zero $URP $UMI
 broker_table broker-1 broker-2 broker-3
 
 step "Fala 15: lag de share group no describe"

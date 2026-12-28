@@ -21,7 +21,7 @@ create_topic pagamentos 3 3
 wait_until 20 "ISR completo" isr_is pagamentos 0 3
 describe pagamentos
 LEADERS=$(for p in 0 1 2; do leader_of pagamentos $p; done | sort -u | wc -l)
-note "brokers diferentes liderando as 3 partições: $LEADERS"
+check "brokers diferentes liderando as 3 partições" 3 "$LEADERS"
 check "réplicas no ISR da partição 0" 3 "$(isr_size pagamentos 0)"
 
 step "Fala 15: derruba o líder da partição 0 com docker stop (parada graciosa)"
@@ -44,6 +44,17 @@ run "bin/kafka-leader-election.sh --bootstrap-server localhost:9092 --election-t
 wait_until 20 "líder preferido" leader_is pagamentos 0 "$PREFERRED"
 describe pagamentos
 check "a liderança voltou para a réplica preferida" "$PREFERRED" "$(leader_of pagamentos 0)"
+
+step "Falas 15 e 16, de novo: mais 2 rodadas da parada graciosa"
+for round in 2 3; do
+  LEADER=$(leader_of pagamentos 0); VIA=$(other_broker "$LEADER")
+  docker stop "$(container "broker-$LEADER")" >/dev/null &
+  wait_until 30 "novo líder" leader_is_not pagamentos 0 "$LEADER"; ELECTION=$WAITED_MS
+  wait $!
+  docker start "$(container "broker-$LEADER")" >/dev/null
+  wait_until 90 "ISR com 3" isr_is pagamentos 0 3
+  note "rodada $round: líder $LEADER -> $(leader_of pagamentos 0) em $ELECTION ms; de volta ao ISR em $WAITED_MS ms"
+done
 
 step "Falas 7 e 15, variação: queda brusca com docker kill, 3 rodadas"
 note "sem a parada graciosa, o controller espera o broker.session.timeout.ms (9 s) antes de trocar o líder"

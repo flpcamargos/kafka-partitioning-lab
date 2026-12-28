@@ -12,6 +12,13 @@ import org.testcontainers.kafka.KafkaContainer;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,72 +41,89 @@ class Ep01EventLogTest {
     @Test
     void givenSlowConsumer_whenProducerWrites_thenProducerDoesNotWaitForIt() throws Exception {
         Evidence evidence = Evidence.of("ep01", "produtor-nao-espera");
-        String topic = lab.topic("pix-recebido", 1);
         int events = 200;
-        int processingMs = 20;
-        String group = "extrato-lento";
-        long producedMs;
-        long lagWhenProducerFinished;
-        long consumedMs;
-
-        try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("group.id", group,
-                "auto.offset.reset", "earliest", "max.poll.records", 10, "enable.auto.commit", false))) {
-            consumer.subscribe(List.of(topic));
-            await().atMost(Duration.ofSeconds(30)).until(() -> {
-                consumer.poll(Duration.ofMillis(100));
-                return !consumer.assignment().isEmpty();
-            });
-
-            long start = System.nanoTime();
-            try (KafkaProducer<String, String> producer = lab.producer(Map.of())) {
-                for (int i = 0; i < events; i++) {
-                    producer.send(new ProducerRecord<>(topic, "pix " + i));
-                }
-                producer.flush();
-            }
-            producedMs = (System.nanoTime() - start) / 1_000_000;
-            lagWhenProducerFinished = events - lab.committed(group).getOrDefault(0, 0L);
-
-            int read = 0;
-            while (read < events) {
-                var records = consumer.poll(Duration.ofSeconds(1));
-                for (var ignored : records) {
-                    Thread.sleep(processingMs); // o custo de processamento é a variável da demo
-                    read++;
-                }
-                consumer.commitSync();
-            }
-            consumedMs = (System.nanoTime() - start) / 1_000_000;
+        int processingMs = 40;
+        evidence.line("%d eventos, um envio confirmado por vez; o consumidor lê ao mesmo tempo e leva pelo menos %d ms em cada um",
+                events, processingMs);
+        for (int round = 1; round <= 3; round++) {
+            long aloneMs = produce(lab.topic("pix-sozinho", 1), events);
+            produceWithSlowConsumer(evidence, round, events, processingMs, aloneMs);
         }
+    }
 
-        evidence.line("%d eventos; o consumidor leva %d ms em cada um", events, processingMs);
-        evidence.line("o produtor terminou em %d ms, com lag de %d no consumidor", producedMs, lagWhenProducerFinished);
-        evidence.line("o consumidor terminou em %d ms", consumedMs);
-        assertThat(lagWhenProducerFinished).isEqualTo(events);
-        assertThat(consumedMs).isGreaterThanOrEqualTo((long) events * processingMs);
-        assertThat(producedMs).isLessThan(consumedMs);
+    private void produceWithSlowConsumer(Evidence evidence, int round, int events, int processingMs, long aloneMs) throws Exception {
+        String topic = lab.topic("pix-recebido", 1);
+        AtomicInteger processed = new AtomicInteger();
+        AtomicBoolean running = new AtomicBoolean(true);
+        CountDownLatch ready = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<?> slowConsumer = pool.submit(() -> {
+                try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("auto.offset.reset", "earliest"))) {
+                    consumer.assign(List.of(new TopicPartition(topic, 0)));
+                    consumer.poll(Duration.ofMillis(100));
+                    ready.countDown();
+                    while (running.get() && processed.get() < events) {
+                        for (var ignored : consumer.poll(Duration.ofMillis(200))) {
+                            Thread.sleep(processingMs); // o custo de processamento é a variável da demo
+                            processed.incrementAndGet();
+                        }
+                    }
+                }
+                return null;
+            });
+            try {
+                assertThat(ready.await(30, TimeUnit.SECONDS)).isTrue();
+                long start = System.nanoTime();
+                long producedMs = produce(topic, events);
+                int processedMeanwhile = processed.get();
+                slowConsumer.get(60, TimeUnit.SECONDS);
+                long consumedMs = (System.nanoTime() - start) / 1_000_000;
+
+                evidence.line("rodada %d: produtor sozinho %d ms; com o consumidor lento %d ms, e nesse tempo ele processou %d e deixou %d na fila; o consumidor terminou em %d ms",
+                        round, aloneMs, producedMs, processedMeanwhile, events - processedMeanwhile, consumedMs);
+                assertThat(processedMeanwhile).as("o consumidor trabalha durante o envio").isPositive();
+                assertThat(processedMeanwhile).as("e fica para trás").isLessThan(events / 2);
+                assertThat(producedMs).as("o produtor não segue o ritmo do consumidor").isLessThan(consumedMs / 2);
+            } finally {
+                running.set(false);
+            }
+        }
+    }
+
+    /** Envia um evento por vez, esperando a confirmação do broker; devolve os ms gastos. */
+    private long produce(String topic, int events) throws Exception {
+        try (KafkaProducer<String, String> producer = lab.producer(Map.of())) {
+            producer.partitionsFor(topic); // o primeiro contato com o broker fica fora da medição
+            long start = System.nanoTime();
+            for (int i = 0; i < events; i++) {
+                producer.send(new ProducerRecord<>(topic, "pix " + i)).get();
+            }
+            return (System.nanoTime() - start) / 1_000_000;
+        }
     }
 
     // Fala 15: quem apaga é a retenção
     @Test
     void givenConsumedEvents_whenRetentionExpires_thenRetentionDeletesThem() throws Exception {
         Evidence evidence = Evidence.of("ep01", "retencao-apaga");
-        String topic = lab.topic("pix-recebido", 1, Map.of("retention.ms", "6000", "segment.ms", "1000"));
-        TopicPartition partition = new TopicPartition(topic, 0);
-        long start = System.nanoTime();
-        send(topic, null, "pix 1", "pix 2", "pix 3");
+        for (int round = 1; round <= 3; round++) {
+            String topic = lab.topic("pix-recebido", 1, Map.of("retention.ms", "6000", "segment.ms", "1000"));
+            TopicPartition partition = new TopicPartition(topic, 0);
+            long start = System.nanoTime();
+            send(topic, null, "pix 1", "pix 2", "pix 3");
 
-        assertThat(KafkaLab.values(lab.readAll(topic))).hasSize(3);
-        assertThat(KafkaLab.values(lab.readAll(topic))).hasSize(3);
-        evidence.line("lido duas vezes: os 3 eventos continuam no log (retention.ms=6000)");
+            assertThat(KafkaLab.values(lab.readAll(topic))).hasSize(3);
+            assertThat(KafkaLab.values(lab.readAll(topic))).hasSize(3);
+            evidence.line("rodada %d: lido duas vezes, os 3 eventos continuam no log (retention.ms=6000)", round);
 
-        try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of())) {
-            await().atMost(Duration.ofSeconds(40)).pollInterval(Duration.ofMillis(300))
-                    .until(() -> consumer.beginningOffsets(List.of(partition)).get(partition) == 3L);
-            evidence.line("%.1f s depois da escrita: primeiro offset disponível = 3, fim do log = %d",
-                    (System.nanoTime() - start) / 1e9, consumer.endOffsets(List.of(partition)).get(partition));
+            try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of())) {
+                await().atMost(Duration.ofSeconds(40)).pollInterval(Duration.ofMillis(300))
+                        .until(() -> consumer.beginningOffsets(List.of(partition)).get(partition) == 3L);
+                evidence.line("rodada %d: %.1f s depois da escrita, primeiro offset disponível = 3, fim do log = %d",
+                        round, (System.nanoTime() - start) / 1e9, consumer.endOffsets(List.of(partition)).get(partition));
+            }
+            assertThat(lab.readAll(topic)).isEmpty();
         }
-        assertThat(lab.readAll(topic)).isEmpty();
         evidence.line("uma leitura desde o começo agora traz 0 eventos, e os offsets não recomeçam do zero");
     }
 

@@ -60,8 +60,15 @@ class Ep03ConsumerGroupTest {
     @Test
     void givenConsumerStuckBetweenPolls_whenMaxPollIntervalPasses_thenPartitionGoesToAnother() throws Exception {
         Evidence evidence = Evidence.of("ep03", "max-poll-interval");
+        for (int round = 1; round <= 3; round++) {
+            evidence.line("rodada %d", round);
+            stopPollingAndLosePartition(evidence, "extrato-travado-" + round);
+        }
+    }
+
+    private void stopPollingAndLosePartition(Evidence evidence, String group) throws Exception {
         String topic = lab.topic("pagamentos", 1);
-        Map<String, Object> config = Map.of("group.id", "extrato-travado", "max.poll.interval.ms", 6000,
+        Map<String, Object> config = Map.of("group.id", group, "max.poll.interval.ms", 6000,
                 "enable.auto.commit", false, "auto.offset.reset", "earliest", "max.poll.records", 1);
         try (KafkaProducer<String, String> producer = lab.producer(Map.of())) {
             producer.send(new ProducerRecord<>(topic, "pagamento-1")).get();

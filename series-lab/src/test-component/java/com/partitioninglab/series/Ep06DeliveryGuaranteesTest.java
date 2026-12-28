@@ -1,5 +1,8 @@
 package com.partitioninglab.series;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
@@ -13,6 +16,7 @@ import org.apache.kafka.common.errors.InvalidProducerEpochException;
 import org.apache.kafka.common.errors.ProducerFencedException;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
@@ -40,19 +44,32 @@ class Ep06DeliveryGuaranteesTest {
 
     // Fala 6
     @Test
-    void givenConflictingConfig_whenIdempotenceIsNotExplicit_thenItTurnsOffSilently() {
+    void givenConflictingConfig_whenIdempotenceIsNotExplicit_thenItTurnsOffWithOnlyAnInfoLog() {
         Evidence evidence = Evidence.of("ep06", "idempotencia-desligada");
         record Case(String label, Map<String, Object> config) {
         }
+        // O produtor não falha nem avisa em WARN: a única pista é uma linha de INFO
+        ListAppender<ILoggingEvent> log = new ListAppender<>();
+        Logger producerConfigLog = (Logger) LoggerFactory.getLogger(ProducerConfig.class);
+        log.start();
+        producerConfigLog.addAppender(log);
         List<Boolean> effective = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
         for (Case c : List.of(new Case("padrões", Map.of()),
                 new Case("acks=1", Map.of("acks", "1")),
                 new Case("retries=0", Map.of("retries", 0)))) {
+            log.list.clear();
             boolean idempotent = effectiveConfig(c.config()).getBoolean(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG);
             evidence.line("%-16s -> enable.idempotence efetivo = %s", c.label(), idempotent);
             effective.add(idempotent);
+            log.list.stream().filter(event -> event.getFormattedMessage().contains("Idempotence will be disabled")).forEach(event -> {
+                evidence.line("  log do cliente: %s %s", event.getLevel(), event.getFormattedMessage());
+                warnings.add(event.getLevel().toString());
+            });
         }
-        // Este conflito não desliga nada em silêncio: o produtor nem sobe
+        producerConfigLog.detachAppender(log);
+        assertThat(warnings).containsExactly("INFO", "INFO");
+        // Este conflito não desliga a idempotência: o produtor nem sobe
         Throwable inFlight = catchThrowable(() -> effectiveConfig(Map.of("max.in.flight.requests.per.connection", 6)));
         evidence.line("max.in.flight=6  -> %s: %s", inFlight.getClass().getSimpleName(), inFlight.getMessage());
         assertThat(inFlight).isInstanceOf(ConfigException.class);

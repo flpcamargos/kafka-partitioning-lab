@@ -38,4 +38,6 @@ tasks.named<Test>("testComponent") {
     val evidence = layout.buildDirectory.dir("evidence")
     outputs.dir(evidence).withPropertyName("evidence")
     systemProperty("evidence.dir", evidence.get().asFile.path)
+    // Sobra de uma execução anterior não pode passar por evidência desta
+    doFirst { evidence.get().asFile.deleteRecursively() }
 }

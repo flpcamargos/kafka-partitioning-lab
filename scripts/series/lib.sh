@@ -8,11 +8,14 @@ VIA=${VIA:-broker-1}   # container onde os comandos bin/... rodam
 
 dc() { docker compose -f "$ROOT/compose.cluster.yaml" "$@"; }
 
-# Tudo o que a demo mostra vai também para docs/experiments/evidence/<episódio>/<nome>.txt
+# Tudo o que a demo mostra vai também para um arquivo em series-lab/build. Só quando todas as conferências passam, o
+# finish o copia para docs/experiments/evidence/<episódio>/<nome>.txt: uma demo que falha não apaga a evidência boa.
 start_evidence() {
-  EVIDENCE_DIR="$ROOT/docs/experiments/evidence/$1"
-  mkdir -p "$EVIDENCE_DIR"
-  exec > >(tee "$EVIDENCE_DIR/$2.txt") 2>&1
+  EVIDENCE="docs/experiments/evidence/$1/$2.txt"
+  DRAFT="series-lab/build/demo-evidence/$1/$2.txt"
+  mkdir -p "$(dirname "$ROOT/$EVIDENCE")" "$(dirname "$ROOT/$DRAFT")"
+  exec > >(tee "$ROOT/$DRAFT") 2>&1
+  TEE=$!
   echo "# $1/$2, $(date '+%Y-%m-%d %H:%M:%S %z'), apache/kafka:4.4.0"
 }
 
@@ -62,8 +65,11 @@ finish() {
     echo "RESULTADO: todas as conferências passaram"
   else
     echo "RESULTADO: $FAILURES conferência(s) falharam"
+    echo "Saída em $DRAFT; $EVIDENCE não foi alterado"
   fi
-  sleep 0.3
+  exec >&- 2>&-   # fecha a saída para o tee terminar de gravar antes da cópia
+  wait "$TEE"
+  if [ "$FAILURES" -eq 0 ]; then cp "$ROOT/$DRAFT" "$ROOT/$EVIDENCE" || exit 1; fi
   exit "$FAILURES"
 }
 

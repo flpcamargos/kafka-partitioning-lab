@@ -17,9 +17,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.listener.KafkaMessageListenerContainer;
+import org.springframework.kafka.listener.MessageListener;
 import org.springframework.kafka.listener.MessageListenerContainer;
-import org.springframework.util.backoff.BackOffExecution;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -89,25 +93,34 @@ class Ep07RetryTest {
             evidence.line("tópicos que o Spring criou: %s", topics());
             assertThat(topics()).contains("pedidos-retry-1000", "pedidos-retry-2000", "pedidos-retry-4000", "pedidos-dlt");
 
-            long start = System.currentTimeMillis();
-            send("100", "250", "-5", "80");
-            await().atMost(Duration.ofSeconds(10)).until(() -> committed("pedidos-retry-topic") == 4);
-            evidence.line("o tópico principal ficou sem lag %d ms depois do envio: o 80 não esperou o -5", System.currentTimeMillis() - start);
-            await().atMost(Duration.ofSeconds(40)).until(() -> lab.endOffsets("pedidos-dlt", 1).get(0) == 1);
+            for (int round = 1; round <= 3; round++) {
+                long expected = 4L * round;
+                long start = System.currentTimeMillis();
+                send("100", "250", "-5", "80");
+                await().atMost(Duration.ofSeconds(10)).until(() -> committed("pedidos-retry-topic") == expected);
+                evidence.line("rodada %d: o tópico principal ficou sem lag %d ms depois do envio: o 80 não esperou o -5",
+                        round, System.currentTimeMillis() - start);
+            }
+            await().atMost(Duration.ofSeconds(40)).until(() -> lab.endOffsets("pedidos-dlt", 1).get(0) == 3);
 
             // Fala 8: a mensagem vai para o tópico de retry com um horário, e só é processada depois dele
             List<String> path = List.of("pedidos-retry-1000", "pedidos-retry-2000", "pedidos-retry-4000", "pedidos-dlt");
             for (int i = 0; i < path.size() - 1; i++) {
-                ConsumerRecord<String, String> record = lab.readAll(path.get(i)).getFirst();
-                long due = new BigInteger(record.headers().lastHeader("retry_topic-backoff-timestamp").value()).longValue();
-                long next = lab.readAll(path.get(i + 1)).getFirst().timestamp();
-                evidence.line("%s recebeu %s; falhou de novo e seguiu para %s %d ms depois do horário marcado", path.get(i), record.value(),
-                        path.get(i + 1), next - due);
-                assertThat(next).isGreaterThanOrEqualTo(due);
+                List<ConsumerRecord<String, String>> received = lab.readAll(path.get(i));
+                List<ConsumerRecord<String, String>> forwarded = lab.readAll(path.get(i + 1));
+                assertThat(received).hasSize(3);
+                List<Long> delays = new ArrayList<>();
+                for (int j = 0; j < received.size(); j++) {
+                    long due = new BigInteger(received.get(j).headers().lastHeader("retry_topic-backoff-timestamp").value()).longValue();
+                    delays.add(forwarded.get(j).timestamp() - due);
+                }
+                evidence.line("%s recebeu %s; cada um falhou de novo e seguiu para %s, em ms depois do horário marcado: %s",
+                        path.get(i), KafkaLab.values(received), path.get(i + 1), delays);
+                assertThat(delays).allMatch(delay -> delay >= 0);
             }
 
             send("5");
-            await().atMost(Duration.ofSeconds(10)).until(() -> committed("pedidos-retry-topic") == 5);
+            await().atMost(Duration.ofSeconds(10)).until(() -> committed("pedidos-retry-topic") == 13);
             evidence.line("pedido corrigido (5) reenviado e processado");
         }
     }
@@ -117,33 +130,67 @@ class Ep07RetryTest {
     void givenPermanentError_whenExceptionIsExcluded_thenSkipsRetryTopics() throws Exception {
         Evidence evidence = Evidence.of("ep07", "erro-permanente");
         try (ConfigurableApplicationContext ignored = startApp("permanente")) {
-            send("-5");
-            await().atMost(Duration.ofSeconds(20)).until(() -> lab.endOffsets("pedidos-dlt", 1).get(0) == 1);
-            long elapsed = lab.readAll("pedidos-dlt").getFirst().timestamp() - lab.readAll("pedidos").getFirst().timestamp();
-            evidence.line("com exclude = IllegalArgumentException, o -5 chegou na DLT em %d ms", elapsed);
+            List<Long> elapsed = new ArrayList<>();
+            for (int round = 1; round <= 3; round++) {
+                long expected = round;
+                send("-5");
+                await().atMost(Duration.ofSeconds(20)).until(() -> lab.endOffsets("pedidos-dlt", 1).get(0) == expected);
+                elapsed.add(lab.readAll("pedidos-dlt").getLast().timestamp() - lab.readAll("pedidos").getLast().timestamp());
+            }
+            evidence.line("com exclude = IllegalArgumentException, três envios do -5 chegaram na DLT em %s ms", elapsed);
             for (String topic : topics().stream().filter(t -> t.contains("-retry-")).toList()) {
                 evidence.line("%s: %d mensagens", topic, lab.endOffsets(topic, 1).get(0));
                 assertThat(lab.endOffsets(topic, 1)).containsEntry(0, 0L);
             }
-            assertThat(elapsed).isLessThan(1000);
+            assertThat(elapsed).allMatch(ms -> ms < 1000);
         }
     }
 
     // Seção "Demo do ep. 7": quantas tentativas o DefaultErrorHandler faz sem argumento
     @Test
-    void givenDefaultErrorHandler_whenNoBackOffIsGiven_thenRetriesNineTimesWithoutWaiting() {
+    void givenDefaultErrorHandler_whenNoBackOffIsGiven_thenDeliversTenTimesAndSkips() throws Exception {
         Evidence evidence = Evidence.of("ep07", "error-handler-padrao");
-        BackOffExecution execution = org.springframework.kafka.listener.SeekUtils.DEFAULT_BACK_OFF.start();
-        int retries = 0;
-        long wait = execution.nextBackOff();
-        while (wait != BackOffExecution.STOP) {
-            assertThat(wait).isZero();
-            retries++;
-            wait = execution.nextBackOff();
+        send("100", "-5", "80");
+        // Depois de cada falha o container volta o offset, e a leitura seguinte pode esperar a anterior, até fetch.max.wait.ms
+        for (int round = 1; round <= 3; round++) {
+            long withDefaultFetch = failUntilSkipped(evidence, round, 500);
+            long withShortFetch = failUntilSkipped(evidence, round, 50);
+            assertThat(withDefaultFetch).as("com 1 s de espera entre tentativas seriam 9 s").isLessThan(8000);
+            assertThat(withShortFetch).isLessThan(withDefaultFetch / 2);
         }
-        evidence.line("%s sem argumento: %d novas tentativas sem espera, ou seja, %d entregas no total",
-                DefaultErrorHandler.class.getSimpleName(), retries, retries + 1);
-        assertThat(retries).isEqualTo(9);
+    }
+
+    /** Lê o tópico do começo com o DefaultErrorHandler sem argumento; devolve os ms entre a primeira e a última entrega do -5. */
+    private long failUntilSkipped(Evidence evidence, int round, int fetchMaxWaitMs) {
+        String group = "pedidos-padrao-" + fetchMaxWaitMs + "-" + round;
+        List<Long> deliveries = new CopyOnWriteArrayList<>();
+        List<String> processed = new CopyOnWriteArrayList<>();
+        ContainerProperties properties = new ContainerProperties("pedidos");
+        properties.setGroupId(group);
+        properties.setMessageListener((MessageListener<String, String>) record -> {
+            if (record.value().startsWith("-")) {
+                deliveries.add(System.nanoTime());
+                throw new IllegalStateException("valor inválido: " + record.value());
+            }
+            processed.add(record.value());
+        });
+        Map<String, Object> config = Map.of("bootstrap.servers", kafka.getBootstrapServers(), "auto.offset.reset", "earliest",
+                "fetch.max.wait.ms", fetchMaxWaitMs,
+                "key.deserializer", StringDeserializer.class, "value.deserializer", StringDeserializer.class);
+        var container = new KafkaMessageListenerContainer<>(new DefaultKafkaConsumerFactory<String, String>(config), properties);
+        container.setCommonErrorHandler(new DefaultErrorHandler());
+        container.start();
+        try {
+            await().atMost(Duration.ofSeconds(30)).until(() -> committed(group) == 3);
+        } finally {
+            container.stop();
+        }
+        long elapsedMs = (deliveries.getLast() - deliveries.getFirst()) / 1_000_000;
+        evidence.line("rodada %d: DefaultErrorHandler sem argumento, fetch.max.wait.ms=%d: o -5 foi entregue %d vezes em %d ms e depois pulado; processados: %s",
+                round, fetchMaxWaitMs, deliveries.size(), elapsedMs, processed);
+        assertThat(deliveries).hasSize(10);
+        assertThat(processed).containsExactly("100", "80");
+        return elapsedMs;
     }
 
     // Fala 16

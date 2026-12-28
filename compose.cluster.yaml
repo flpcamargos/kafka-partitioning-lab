@@ -62,8 +62,9 @@ services:
   broker-1:
     <<: *kafka
     hostname: broker-1
+    # Só em 127.0.0.1: o cluster não tem autenticação
     # Portas abaixo de 32768: acima fica a faixa efêmera do Linux, e um cliente poderia tomar a porta de um broker parado
-    ports: ["29092:29092"]
+    ports: ["127.0.0.1:29092:29092"]
     environment:
       <<: *broker
       KAFKA_NODE_ID: 1
@@ -71,7 +72,7 @@ services:
   broker-2:
     <<: *kafka
     hostname: broker-2
-    ports: ["29093:29092"]
+    ports: ["127.0.0.1:29093:29092"]
     environment:
       <<: *broker
       KAFKA_NODE_ID: 2
@@ -79,7 +80,7 @@ services:
   broker-3:
     <<: *kafka
     hostname: broker-3
-    ports: ["29094:29092"]
+    ports: ["127.0.0.1:29094:29092"]
     environment:
       <<: *broker
       KAFKA_NODE_ID: 3

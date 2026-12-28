@@ -1,22 +1,43 @@
 #!/usr/bin/env bash
 # Ep. 6, falas 13 e 14: congela o líder durante o envio e conta as mensagens repetidas.
-# Cada rodada envia para dois tópicos com o mesmo líder ao mesmo tempo, então os dois produtores sofrem a mesma pausa.
 # O kafka-verifiable-producer grava retries=0, e só o arquivo de configuração muda isso: sem a linha retries, a
-# receita do roteiro perde mensagens em vez de repetir (evidência em ep06/receita-original.txt).
-# Uso: [ROUNDS=5] [MESSAGES=50000] [PAUSE_S=5] scripts/series/ep06-duplicatas.sh [nome da evidência]
+# receita do roteiro perde mensagens em vez de repetir.
+# Uso: [ROUNDS=5] [PAUSE_S=5] scripts/series/ep06-duplicatas.sh [corrigida | original]
+#   corrigida  retries no arquivo; os dois produtores enviam juntos, para tópicos com o mesmo líder, e sofrem a mesma pausa
+#   original   os passos 1 a 7 do roteiro como estão escritos: 200 mil mensagens, --producer.config, um produtor por vez
 . "$(dirname "$0")/lib.sh"
-start_evidence ep06 "${1:-duplicatas}"
-ROUNDS=${ROUNDS:-5}; MESSAGES=${MESSAGES:-50000}; PAUSE_S=${PAUSE_S:-5}
+RECIPE=${1:-corrigida}
+ROUNDS=${ROUNDS:-5}; PAUSE_S=${PAUSE_S:-5}
 LEADER=${LEADER:-3}   # o broker-1 fica livre para rodar as ferramentas
 TAG=$(date +%H%M%S)
+PLAIN=/tmp/sem-idempotencia.properties; IDEMPOTENT=/tmp/com-idempotencia.properties
+case "$RECIPE" in
+  corrigida)
+    start_evidence ep06 duplicatas
+    MESSAGES=${MESSAGES:-50000}
+    PLAIN_ARGS="--acks 1 --command-config $PLAIN"; SECOND_ARGS="--command-config $IDEMPOTENT"; SECOND=com-idempotencia ;;
+  original)
+    start_evidence ep06 receita-original
+    MESSAGES=${MESSAGES:-200000}
+    PLAIN_ARGS="--acks 1 --producer.config $PLAIN"; SECOND_ARGS=""; SECOND=padroes-4.4 ;;
+  *) echo "uso: $0 [corrigida | original]" >&2; exit 1 ;;
+esac
 
-step "Os dois arquivos só diferem na idempotência (e no acks que ela exige)"
-run "printf 'enable.idempotence=false\nacks=1\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/sem-idempotencia.properties"
-run "printf 'enable.idempotence=true\nacks=all\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/com-idempotencia.properties"
+unpause() { docker unpause "$(container "broker-$LEADER")" >/dev/null 2>&1; }
+trap unpause EXIT   # interrompido no meio da pausa, o script não deixa o broker congelado
+trap 'exit 130' INT TERM
 
-produce() { # <tópico> <args do verifiable producer>
-  q "bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic $1 --max-messages $MESSAGES --throughput 5000 $2 2>/dev/null | grep tool_data"
-}
+if [ "$RECIPE" = original ]; then
+  step "Receita do roteiro, passo 1"
+  run "printf 'enable.idempotence=false\nacks=1\nrequest.timeout.ms=1000\n' | tee $PLAIN"
+else
+  step "Os dois arquivos só diferem na idempotência (e no acks que ela exige)"
+  run "printf 'enable.idempotence=false\nacks=1\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee $PLAIN"
+  run "printf 'enable.idempotence=true\nacks=all\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee $IDEMPOTENT"
+fi
+
+producer_cmd() { echo "bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic $1 --max-messages $MESSAGES --throughput 5000 $2"; }
+produce() { q "$(producer_cmd "$1" "$2") 2>/dev/null | grep tool_data"; }
 values() { q "bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic $1 --from-beginning --timeout-ms 8000 2>/dev/null"; }
 # total, repetidas, faltando e recuos (um valor menor que o anterior, na ordem do log)
 summary() {
@@ -25,8 +46,14 @@ summary() {
     END {printf "%d %d %d %d", total, dup, n - distinct, back}'
 }
 has_data() { [ "$(q "bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic $1 --time latest" | cut -d: -f3)" -gt 5000 ]; }
+freeze_leader() { # <tópico que já precisa estar recebendo>
+  wait_until 20 "envio em andamento" has_data "$1"
+  docker pause "$(container "broker-$LEADER")" >/dev/null
+  sleep "$PAUSE_S"   # a duração da pausa é a variável do experimento
+  unpause
+}
 
-ROWS=""; IDEMPOTENT_DUPLICATES=0; PLAIN_DUPLICATES=0
+ROWS=""; PLAIN_DUPLICATES=0; PLAIN_MISSING=0; SECOND_DUPLICATES=0; SECOND_MISSING=0
 for round in $(seq "$ROUNDS"); do
   A="garantias-1-$TAG-$round"; B="garantias-2-$TAG-$round"
   step "Rodada $round: líder broker-$LEADER congelado por ${PAUSE_S}s, com $MESSAGES mensagens a 5.000/s"
@@ -35,27 +62,36 @@ for round in $(seq "$ROUNDS"); do
   done
   wait_until 20 "ISR completo" isr_is "$B" 0 3
   if [ "$round" = 1 ]; then
-    note "fala 13: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic $A --max-messages $MESSAGES --throughput 5000 --acks 1 --command-config sem-idempotencia.properties"
-    note "fala 14: bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic $B --max-messages $MESSAGES --throughput 5000 --command-config com-idempotencia.properties"
+    note "fala 13: $(producer_cmd "$A" "$PLAIN_ARGS")"
+    note "fala 14: $(producer_cmd "$B" "$SECOND_ARGS")"
   fi
-  produce "$A" "--acks 1 --command-config /tmp/sem-idempotencia.properties" & P1=$!
-  produce "$B" "--command-config /tmp/com-idempotencia.properties" & P2=$!
-  wait_until 20 "envio em andamento" has_data "$A"
-  docker pause "$(container "broker-$LEADER")" >/dev/null
-  sleep "$PAUSE_S"   # a duração da pausa é a variável do experimento
-  docker unpause "$(container "broker-$LEADER")" >/dev/null
+  produce "$A" "$PLAIN_ARGS" & P1=$!
+  if [ "$RECIPE" = original ]; then freeze_leader "$A"; wait $P1; fi
+  produce "$B" "$SECOND_ARGS" & P2=$!
+  if [ "$RECIPE" = original ]; then freeze_leader "$B"; else freeze_leader "$A"; fi
   wait $P1 $P2
   check "o líder não mudou" "$LEADER" "$(leader_of "$A" 0)"
   RA=$(summary "$A"); RB=$(summary "$B")
-  echo "   acks=1 sem idempotência: $RA    com idempotência: $RB   (total repetidas faltando recuos)"
-  ROWS="$ROWS$round sem-idempotencia $RA\n$round com-idempotencia $RB\n"
-  PLAIN_DUPLICATES=$((PLAIN_DUPLICATES + $(echo "$RA" | cut -d' ' -f2)))
-  IDEMPOTENT_DUPLICATES=$((IDEMPOTENT_DUPLICATES + $(echo "$RB" | cut -d' ' -f2)))
+  # Leitura vazia contaria como "0 repetidas"
+  check "os dois tópicos foram lidos" sim "$([ "${RA%% *}" -gt 0 ] && [ "${RB%% *}" -gt 0 ] && echo sim || echo nao)"
+  echo "   sem-idempotencia: $RA    $SECOND: $RB   (total repetidas faltando recuos)"
+  ROWS="$ROWS$round sem-idempotencia $RA\n$round $SECOND $RB\n"
+  read -r _ dup missing _ <<< "$RA"; PLAIN_DUPLICATES=$((PLAIN_DUPLICATES + dup)); PLAIN_MISSING=$((PLAIN_MISSING + missing))
+  read -r _ dup missing _ <<< "$RB"; SECOND_DUPLICATES=$((SECOND_DUPLICATES + dup)); SECOND_MISSING=$((SECOND_MISSING + missing))
 done
 
 step "Resumo"
 printf "rodada produtor total repetidas faltando recuos\n$ROWS" | column -t
 note "recuos: vezes em que o log traz um número menor que o anterior, ou seja, a ordem de envio quebrou"
-check "repetidas com idempotência em $ROUNDS rodadas" 0 "$IDEMPOTENT_DUPLICATES"
-check "o produtor sem idempotência repetiu alguma" sim "$([ "$PLAIN_DUPLICATES" -gt 0 ] && echo sim || echo nao)"
+check "repetidas do $SECOND em $ROUNDS rodadas" 0 "$SECOND_DUPLICATES"
+if [ "$RECIPE" = original ]; then
+  # O resultado registrado é o da receita que não funciona: nada se repete, e mensagens se perdem
+  check "repetidas sem idempotência em $ROUNDS rodadas" 0 "$PLAIN_DUPLICATES"
+  check "o produtor sem idempotência perdeu mensagens" sim "$([ "$PLAIN_MISSING" -gt 0 ] && echo sim || echo nao)"
+  check "mensagens faltando do $SECOND" 0 "$SECOND_MISSING"
+else
+  check "o produtor sem idempotência repetiu alguma" sim "$([ "$PLAIN_DUPLICATES" -gt 0 ] && echo sim || echo nao)"
+  check "mensagens faltando sem idempotência" 0 "$PLAIN_MISSING"
+  check "mensagens faltando com idempotência" 0 "$SECOND_MISSING"
+fi
 finish

@@ -91,29 +91,35 @@ class Ep09LagTest {
     @Test
     void givenTheSameLag_whenProcessingTimeDiffers_thenTheDelayDiffers() throws Exception {
         Evidence evidence = Evidence.of("ep09", "mesma-lag-tempos-diferentes");
-        List<Long> drains = new ArrayList<>();
-        for (int processingMs : List.of(2, 40)) {
-            String topic = lab.topic("atraso", 1);
-            produce(topic, 200, 0, i -> "k");
-            try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("auto.offset.reset", "earliest"))) {
-                consumer.subscribe(List.of(topic));
-                int read = 0;
-                long start = 0;
-                while (read < 200) {
-                    var records = consumer.poll(Duration.ofMillis(200));
-                    if (read == 0 && !records.isEmpty()) {
-                        start = System.nanoTime();
-                    }
-                    for (var ignored : records) {
-                        Thread.sleep(processingMs); // o tempo de processamento é a variável
-                        read++;
-                    }
-                }
-                drains.add((System.nanoTime() - start) / 1_000_000);
-                evidence.line("lag 200, %d ms por mensagem: %d ms para zerar", processingMs, drains.getLast());
-            }
+        // 20 e 200 ms ficam acima da resolução do relógio do Windows (uns 16 ms). Com sleep de 2 ms, a razão às vezes não se formava
+        for (int round = 1; round <= 3; round++) {
+            long fast = drain(20);
+            long slow = drain(200);
+            evidence.line("rodada %d, lag 50: %d ms para zerar a 20 ms por mensagem, %d ms a 200 ms", round, fast, slow);
+            assertThat(slow).isGreaterThan(fast * 5);
         }
-        assertThat(drains.get(1)).isGreaterThan(drains.get(0) * 5);
+    }
+
+    /** Quanto um consumidor leva para zerar uma lag de 50, em ms, contado da primeira mensagem recebida. */
+    private long drain(int processingMs) throws Exception {
+        String topic = lab.topic("atraso", 1);
+        produce(topic, 50, 0, i -> "k");
+        try (KafkaConsumer<String, String> consumer = lab.consumer(Map.of("auto.offset.reset", "earliest"))) {
+            consumer.subscribe(List.of(topic));
+            int read = 0;
+            long start = 0;
+            while (read < 50) {
+                var records = consumer.poll(Duration.ofMillis(200));
+                if (read == 0 && !records.isEmpty()) {
+                    start = System.nanoTime();
+                }
+                for (var ignored : records) {
+                    Thread.sleep(processingMs); // o tempo de processamento é a variável
+                    read++;
+                }
+            }
+            return (System.nanoTime() - start) / 1_000_000;
+        }
     }
 
     /** Um consumidor por partição, cada um a consumeRate/s, e o produtor a produceRate/s; uma leitura da lag por segundo. */

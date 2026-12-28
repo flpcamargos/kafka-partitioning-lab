@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -98,8 +99,10 @@ class Ep04ScalingTest {
 
         Map<Integer, Integer> perConsumer = new ConcurrentHashMap<>();
         List<String> deliveries = java.util.Collections.synchronizedList(new ArrayList<>());
+        // Cinco falhas, e não uma: a reentrega às vezes vem na hora, sem nenhum offset maior no meio
+        List<Long> failingOffsets = List.of(5L, 10L, 15L, 20L, 25L);
         AtomicInteger accepted = new AtomicInteger();
-        AtomicBoolean released = new AtomicBoolean();
+        Set<Long> released = ConcurrentHashMap.newKeySet();
         AtomicBoolean running = new AtomicBoolean(true);
         try (ExecutorService pool = Executors.newFixedThreadPool(consumers)) {
             List<Future<?>> workers = new ArrayList<>();
@@ -116,7 +119,8 @@ class Ep04ScalingTest {
                         while (running.get()) {
                             for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(300))) {
                                 Thread.sleep(50); // processamento
-                                boolean fail = record.partition() == 0 && record.offset() == 0 && released.compareAndSet(false, true);
+                                boolean fail = record.partition() == 0 && failingOffsets.contains(record.offset())
+                                        && released.add(record.offset());
                                 consumer.acknowledge(record, fail ? AcknowledgeType.RELEASE : AcknowledgeType.ACCEPT);
                                 if (record.partition() == 0) {
                                     deliveries.add(record.offset() + (fail ? " (falhou)" : ""));
@@ -157,7 +161,15 @@ class Ep04ScalingTest {
         evidence.line("offsets da partição 0 na ordem em que o processamento terminou: %s", deliveries);
         assertThat(accepted.get()).isEqualTo(events);
         assertThat(perConsumer.size()).isGreaterThan(2);
-        assertThat(deliveries.indexOf("0")).as("a reentrega do offset 0 chega depois de offsets maiores").isGreaterThan(1);
+        int overtaken = 0;
+        for (long offset : failingOffsets) {
+            List<String> larger = deliveries.subList(deliveries.indexOf(offset + " (falhou)") + 1, deliveries.indexOf(String.valueOf(offset)))
+                    .stream().filter(other -> Long.parseLong(other.replace(" (falhou)", "")) > offset).toList();
+            evidence.line("offset %d falhou; terminaram antes da reentrega dele: %s", offset, larger);
+            overtaken += larger.isEmpty() ? 0 : 1;
+        }
+        evidence.line("reentregas ultrapassadas por offsets maiores: %d de %d", overtaken, failingOffsets.size());
+        assertThat(overtaken).as("a reentrega tira a partição de ordem").isPositive();
     }
 
     private Map<String, Integer> sendOnePerClient(String topic, String value) throws Exception {

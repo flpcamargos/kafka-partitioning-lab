@@ -35,7 +35,7 @@ send 60 70
 run "$(describe_cmd pedidos-bloqueante)"
 check "lag subiu com mais 2" 6 "$(lag pedidos-bloqueante)"
 app_log
-dc --profile demo rm -sf $APP >/dev/null 2>&1
+dc --profile demo rm -sfv $APP >/dev/null 2>&1
 
 step "Fala 10: @RetryableTopic"
 # latest: esta parte começa daqui, sem reler os pedidos da parte 1
@@ -53,7 +53,7 @@ send 5
 wait_until 10 "o corrigido processado" lag_is pedidos-retry-topic 0
 sleep 1   # o log da app sai logo depois do commit
 app_log
-dc --profile demo rm -sf $APP >/dev/null 2>&1
+dc --profile demo rm -sfv $APP >/dev/null 2>&1
 
 step "Fala 14: erro permanente com exclude vai direto para a DLT"
 app_up permanente latest
@@ -62,5 +62,5 @@ wait_until 60 "listener da DLT" owned pedidos-permanente-dlt pedidos-dlt
 send -7
 wait_until 20 "o -7 na DLT" end_is pedidos-dlt 2
 for level in retry-1000 retry-2000 retry-4000; do check "pedidos-$level não recebeu o -7" 1 "$(end_of pedidos-$level)"; done
-dc --profile demo rm -sf $APP >/dev/null 2>&1
+dc --profile demo rm -sfv $APP >/dev/null 2>&1
 finish
