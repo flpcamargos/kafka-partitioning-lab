@@ -9,4 +9,5 @@ Spec: [spec.md](spec.md). Cada grupo é uma branch, em cima da anterior.
 - [x] T5. Repetição do benchmark e dos drenos da POC em pastas novas (R1, R6).
 - [x] T6. `./gradlew check` completo sem falhas (CA1): 115 testes.
 - [x] T7. Matriz, relatórios e relatório final (CA2 a CA4, R7).
-- [ ] T8. Push e merge: dependem de autorização.
+- [x] T8. Push das branches, autorizado.
+- [ ] T9. Merge na `main`: depende de autorização.

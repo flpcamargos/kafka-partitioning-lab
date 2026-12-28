@@ -35,7 +35,7 @@ Reforços opcionais: a perda de evento no polling (ep. 8, fala 8) e o fim das 30
 
 ## Branches e commits
 
-Uma em cima da outra, a partir de `main`, que não foi alterada. Nada foi enviado ao GitHub nem mesclado.
+Uma em cima da outra, a partir de `main`, que não foi alterada. As quatro estão no GitHub, e nada foi mesclado.
 
 | Branch | Conteúdo |
 |---|---|
@@ -86,4 +86,4 @@ Benchmarks da POC: comandos no [ep. 3](ep03.md) e no [ep. 5](ep05.md).
 - **Não executado, por escolha:** réplica viva e lenta por 30 s (ep. 2), preferência por broker rápido (ep. 5), inversão por retry isolada (ep. 5, fala 16), DLQ do Connect e do Streams (ep. 7) e o KIP-939 (ep. 8). O motivo de cada um está na [matriz](matriz.md).
 - **Com ressalva:** a rodada nova do benchmark de 10 min dividiu a máquina com outros testes. Sirva-se dela como repetição; os números publicados continuam sendo a referência.
 - **Fora do alcance de teste:** números históricos e citações de terceiros (LinkedIn, Uber, Fortune 100) não foram conferidos aqui.
-- **Depende de você:** aprovar os ajustes nos roteiros, e o push e o merge das branches.
+- **Depende de você:** aprovar os ajustes nos roteiros e fazer o merge.
