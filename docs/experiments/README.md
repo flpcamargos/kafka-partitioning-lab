@@ -13,7 +13,7 @@ Validação, com Kafka real, das demos e das afirmações técnicas dos 9 roteir
 | 3 | [Offsets e consumer groups](ep03.md) | `ep03-grupos.sh` | `Ep03ConsumerGroupTest` |
 | 4 | [Partições e escala, com KEDA](ep04.md) | `ep04-escala.sh`, `ep04-keda.sh` | `Ep04ScalingTest` |
 | 5 | [Particionamento e ordem](ep05.md) | benchmark da POC | `Ep05PartitioningTest` |
-| 6 | [Garantias de entrega](ep06.md) | `ep06-duplicatas.sh`, `ep06-duplicatas.sh original` | `Ep06DeliveryGuaranteesTest` |
+| 6 | [Garantias de entrega](ep06.md) | `ep06-duplicatas.sh`, `ep06-duplicatas.sh original`, `ep06-tres-perfis.sh` | `Ep06DeliveryGuaranteesTest` |
 | 7 | [Retry topics e DLQ](ep07.md) | `ep07-retry.sh` | `Ep07RetryTest` |
 | 8 | [Outbox com Kafka](ep08.md) | `ep08-cdc.sh` | `Ep08OutboxTest` |
 | 9 | [Observabilidade e lag](ep09.md) | `ep09-metricas.sh`, `ep09-keda.sh` | `Ep09LagTest` |
