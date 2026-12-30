@@ -1,0 +1,106 @@
+# ep06/tres-perfis, 2026-12-30 02:57:31 -0300, apache/kafka:4.4.0
+
+## Os três perfis: a segunda e a terceira configuração só diferem na idempotência
+
+$ printf 'enable.idempotence=false\nacks=1\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/acks1-sem.properties
+enable.idempotence=false
+acks=1
+retries=2147483647
+request.timeout.ms=1000
+
+$ printf 'enable.idempotence=true\nacks=all\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/acksall-com.properties
+enable.idempotence=true
+acks=all
+retries=2147483647
+request.timeout.ms=1000
+
+$ printf 'enable.idempotence=false\nacks=all\nretries=2147483647\nrequest.timeout.ms=1000\n' | tee /tmp/acksall-sem.properties
+enable.idempotence=false
+acks=all
+retries=2147483647
+request.timeout.ms=1000
+
+## Rodada 1: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s por perfil
+   bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic perfil-acks1-sem-025730-1 --max-messages 50000 --throughput 5000 --acks 1 --command-config /tmp/acks1-sem.properties
+   bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic perfil-acksall-com-025730-1 --max-messages 50000 --throughput 5000 --command-config /tmp/acksall-com.properties
+   bin/kafka-verifiable-producer.sh --bootstrap-server localhost:9092 --topic perfil-acksall-sem-025730-1 --max-messages 50000 --throughput 5000 --command-config /tmp/acksall-sem.properties
+{"timestamp":1798610285526,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3083.7547798199084}
+{"timestamp":1798610285526,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3099.6218461347717}
+{"timestamp":1798610285526,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3087.7539677638483}
+   OK      o líder de acks1-sem não mudou: 3
+   OK      o tópico de acks1-sem foi lido: sim
+   OK      o líder de acksall-com não mudou: 3
+   OK      o tópico de acksall-com foi lido: sim
+   OK      o líder de acksall-sem não mudou: 3
+   OK      o tópico de acksall-sem foi lido: sim
+
+## Rodada 2: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s por perfil
+{"timestamp":1798610334113,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3409.710856519367}
+{"timestamp":1798610334125,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3417.8686171303575}
+{"timestamp":1798610334358,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3372.2263438321984}
+   OK      o líder de acks1-sem não mudou: 3
+   OK      o tópico de acks1-sem foi lido: sim
+   OK      o líder de acksall-com não mudou: 3
+   OK      o tópico de acksall-com foi lido: sim
+   OK      o líder de acksall-sem não mudou: 3
+   OK      o tópico de acksall-sem foi lido: sim
+
+## Rodada 3: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s por perfil
+{"timestamp":1798610382416,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3496.2590028669324}
+{"timestamp":1798610382416,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3501.6457735135514}
+{"timestamp":1798610382423,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3512.222534419781}
+   OK      o líder de acks1-sem não mudou: 3
+   OK      o tópico de acks1-sem foi lido: sim
+   OK      o líder de acksall-com não mudou: 3
+   OK      o tópico de acksall-com foi lido: sim
+   OK      o líder de acksall-sem não mudou: 3
+   OK      o tópico de acksall-sem foi lido: sim
+
+## Rodada 4: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s por perfil
+{"timestamp":1798610437281,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3489.914148111957}
+{"timestamp":1798610437287,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3513.7034434293746}
+{"timestamp":1798610437289,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3501.155381275821}
+   OK      o líder de acks1-sem não mudou: 3
+   OK      o tópico de acks1-sem foi lido: sim
+   OK      o líder de acksall-com não mudou: 3
+   OK      o tópico de acksall-com foi lido: sim
+   OK      o líder de acksall-sem não mudou: 3
+   OK      o tópico de acksall-sem foi lido: sim
+
+## Rodada 5: líder broker-3 congelado por 5s, com 50000 mensagens a 5.000/s por perfil
+{"timestamp":1798610484153,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3460.9261438360904}
+{"timestamp":1798610484156,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3478.0189204229273}
+{"timestamp":1798610484450,"name":"tool_data","sent":50000,"acked":50000,"target_throughput":5000,"avg_throughput":3402.981011365957}
+   OK      o líder de acks1-sem não mudou: 3
+   OK      o tópico de acks1-sem foi lido: sim
+   OK      o líder de acksall-com não mudou: 3
+   OK      o tópico de acksall-com foi lido: sim
+   OK      o líder de acksall-sem não mudou: 3
+   OK      o tópico de acksall-sem foi lido: sim
+
+## Resumo
+rodada  perfil       total  repetidas  faltando  recuos
+1       acks1-sem    50064  64         0         4
+1       acksall-com  50000  0          0         0
+1       acksall-sem  50060  60         0         4
+2       acks1-sem    50061  61         0         4
+2       acksall-com  50000  0          0         0
+2       acksall-sem  50061  61         0         4
+3       acks1-sem    50065  65         0         4
+3       acksall-com  50000  0          0         0
+3       acksall-sem  50060  60         0         4
+4       acks1-sem    50061  61         0         4
+4       acksall-com  50000  0          0         0
+4       acksall-sem  50065  65         0         4
+5       acks1-sem    50055  55         0         4
+5       acksall-com  50000  0          0         0
+5       acksall-sem  50054  54         0         4
+   recuos: vezes em que o log traz um número menor que o anterior, ou seja, a ordem de envio quebrou
+   OK      repetidas com acks=all e idempotência: 0
+   OK      acks=all sem idempotência repetiu alguma: sim
+   OK      acks=1 sem idempotência repetiu alguma: sim
+   OK      mensagens faltando em acks1-sem: 0
+   OK      mensagens faltando em acksall-com: 0
+   OK      mensagens faltando em acksall-sem: 0
+
+RESULTADO: todas as conferências passaram

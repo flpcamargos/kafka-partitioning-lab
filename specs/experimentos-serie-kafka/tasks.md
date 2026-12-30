@@ -29,3 +29,7 @@ Spec: [spec.md](spec.md). Cada grupo é uma branch, em cima da anterior.
 - [x] T19. Ep. 7: três rodadas do `DefaultErrorHandler` sem argumento (CA2; R6).
 - [x] T20. Ep. 5, fala 18: versões em que o bug foi corrigido, conferidas no JIRA (CA4).
 - [x] T21. `./gradlew check` completo sem falhas depois dos ajustes (CA1).
+
+## Ajuste da revisão dos roteiros (30 dez. 2026)
+
+- [x] T22. Ep. 6: um terceiro perfil, `acks=all` sem idempotência, separa o efeito da idempotência do efeito do `acks` (CA2, CA3; R4, R6).
